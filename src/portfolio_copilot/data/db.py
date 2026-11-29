@@ -1,6 +1,7 @@
 """Postgres connection, schema setup and price cache helpers."""
 
 from functools import cache
+from typing import Any
 
 from psycopg.rows import class_row
 from psycopg_pool import ConnectionPool
@@ -8,19 +9,22 @@ from psycopg_pool import ConnectionPool
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.data.models import PricePoint, Source
 
+# CREATE TABLE IF NOT EXISTS never alters a table, so a new Source needs a migration.
+SOURCE_VALUES_SQL = ", ".join(f"'{source.value}'" for source in Source)
+
 SCHEMA = [
-    """
+    f"""
     CREATE TABLE IF NOT EXISTS instruments (
-        source       TEXT NOT NULL CHECK (source IN ('mutualfund', 'stock')),
+        source       TEXT NOT NULL CHECK (source IN ({SOURCE_VALUES_SQL})),
         symbol       TEXT NOT NULL,          -- scheme code or ticker
         name         TEXT,
         last_fetched TIMESTAMPTZ,
         PRIMARY KEY (source, symbol)
     )
     """,
-    """
+    f"""
     CREATE TABLE IF NOT EXISTS price_history (
-        source TEXT    NOT NULL CHECK (source IN ('mutualfund', 'stock')),
+        source TEXT    NOT NULL CHECK (source IN ({SOURCE_VALUES_SQL})),
         symbol TEXT    NOT NULL,
         date   DATE    NOT NULL,
         price  NUMERIC NOT NULL,
@@ -30,16 +34,22 @@ SCHEMA = [
 ]
 
 
-@cache
-def get_pool() -> ConnectionPool:
-    """One pool for the whole app, created on first use."""
+def create_pool(connection_kwargs: dict[str, Any] | None = None) -> ConnectionPool:
+    """An open pool to the app database, sized from settings."""
     settings = get_settings()
     return ConnectionPool(
         settings.database_url,
         min_size=settings.db_pool_min_size,
         max_size=settings.db_pool_max_size,
+        kwargs=connection_kwargs,
         open=True,
     )
+
+
+@cache
+def get_pool() -> ConnectionPool:
+    """One data pool for the whole app, created on first use."""
+    return create_pool()
 
 
 def init_db() -> None:
@@ -95,14 +105,16 @@ def save_prices(
 
 def load_prices(source: Source, symbol: str) -> list[PricePoint]:
     """All cached prices for an instrument, oldest first."""
-    with get_pool().connection() as conn:
-        with conn.cursor(row_factory=class_row(PricePoint)) as cursor:
-            return cursor.execute(
-                """
-                SELECT date AS price_date, price::float8 AS price
-                FROM price_history
-                WHERE source = %s AND symbol = %s
-                ORDER BY date
-                """,
-                (source.value, symbol),
-            ).fetchall()
+    with (
+        get_pool().connection() as conn,
+        conn.cursor(row_factory=class_row(PricePoint)) as cursor,
+    ):
+        return cursor.execute(
+            """
+            SELECT date AS price_date, price::float8 AS price
+            FROM price_history
+            WHERE source = %s AND symbol = %s
+            ORDER BY date
+            """,
+            (source.value, symbol),
+        ).fetchall()

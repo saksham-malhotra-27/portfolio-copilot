@@ -1,7 +1,7 @@
 [project]
 name = "portfolio-copilot"
 version = "0.1.0"
-description = "Add your description here"
+description = "Research copilot for Indian mutual funds and stocks"
 readme = "README.md"
 authors = [
     { name = "Saksham Malhotra", email = "saksh.m.malhotra@gmail.com" }
@@ -16,6 +16,7 @@ dependencies = [
     "langgraph-checkpoint-postgres>=3.2.1",
     "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.3.9",
+    "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "python-dotenv>=1.2.4",
@@ -23,7 +24,7 @@ dependencies = [
 ]
 
 [project.scripts]
-portfolio-copilot = "portfolio-copilot:main"
+portfolio-copilot = "portfolio_copilot.main:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -35,6 +36,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "pandas>=3.1.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

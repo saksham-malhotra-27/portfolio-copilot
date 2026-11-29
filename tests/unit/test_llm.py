@@ -3,7 +3,7 @@
 import pytest
 
 from portfolio_copilot.agent import factory as llm_factory
-from portfolio_copilot.agent.factory import DEFAULT_MODELS, create_llm
+from portfolio_copilot.agent.factory import PROVIDERS, create_llm
 from portfolio_copilot.config import LLMProvider, Settings
 
 
@@ -37,7 +37,7 @@ def test_uses_default_model_for_provider(use_settings, captured_init):
     use_settings(google_api_key="google-test-key")
 
     assert create_llm(LLMProvider.GOOGLE) == "fake-llm"
-    assert captured_init["model"] == DEFAULT_MODELS[LLMProvider.GOOGLE]
+    assert captured_init["model"] == PROVIDERS[LLMProvider.GOOGLE].default_model
     assert captured_init["model_provider"] == "google_genai"
     assert captured_init["api_key"] == "google-test-key"
 
@@ -58,7 +58,5 @@ def test_missing_api_key_raises(use_settings, captured_init):
     assert captured_init == {}  # never tried to build the model
 
 
-def test_every_provider_has_a_default_model_and_key_setting():
-    for provider in LLMProvider:
-        assert provider in llm_factory.DEFAULT_MODELS
-        assert provider in llm_factory.API_KEY_SETTINGS
+def test_every_provider_has_a_spec():
+    assert set(PROVIDERS) == set(LLMProvider)

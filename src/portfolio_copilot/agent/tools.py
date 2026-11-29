@@ -7,19 +7,14 @@ from typing import Annotated
 from langchain_core.tools import tool
 from pydantic import BaseModel
 
-from portfolio_copilot.analysis.returns import (
-    DAYS_PER_YEAR,
-    absolute_return,
-    cagr,
-    rolling_returns,
-)
+from portfolio_copilot.analysis.returns import absolute_return, cagr, rolling_returns
 from portfolio_copilot.analysis.risk import annualized_volatility, max_drawdown
+from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_VOLATILITY
 from portfolio_copilot.data.models import PricePoint
 from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
 from portfolio_copilot.data.stocks import get_stock_history
 
 DEFAULT_SEARCH_LIMIT = 5
-MIN_POINTS_FOR_REPORT = 3
 PERCENT = 100
 PERCENT_DECIMALS = 2
 
@@ -33,7 +28,8 @@ class PerformanceReport(BaseModel):
     start_price: float
     end_price: float
     absolute_return_pct: float
-    cagr_pct: float | None  # None when the period is shorter than a year
+    # None when the period is shorter than a year.
+    cagr_pct: float | None
     annualized_volatility_pct: float
     max_drawdown_pct: float
     drawdown_peak_date: date
@@ -70,13 +66,14 @@ def _performance(
     symbol: str, prices: Sequence[PricePoint], years: float | None
 ) -> dict:
     window = _last_years(prices, years)
-    if len(window) < MIN_POINTS_FOR_REPORT:
+    if len(window) < MIN_PRICES_FOR_VOLATILITY:
         raise ValueError(f"Not enough price history for {symbol} in that period")
 
     try:
         cagr_pct = _pct(cagr(window))
     except ValueError:
-        cagr_pct = None  # under a year: annualizing would exaggerate
+        # Under a year, annualizing would exaggerate the return.
+        cagr_pct = None
 
     drawdown = max_drawdown(window)
     report = PerformanceReport(

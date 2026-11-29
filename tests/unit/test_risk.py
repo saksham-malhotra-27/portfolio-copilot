@@ -43,5 +43,5 @@ def test_volatility_known_value():
     prices = _series([100, 101, 99.99, 100.9899, 99.980001])
     expected = (
         0.01 * math.sqrt(4 / 3) * math.sqrt(252)
-    )  # sample stdev of ±0.01, annualized
+    )  # sample stdev of plus or minus 0.01, annualized
     assert annualized_volatility(prices) == pytest.approx(expected, rel=1e-6)

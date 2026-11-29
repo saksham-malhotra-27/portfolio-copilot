@@ -2,7 +2,7 @@
 
 import pytest
 
-from portfolio_copilot.data import stocks
+from portfolio_copilot.data import cache, stocks
 from portfolio_copilot.data.stocks import get_stock_history
 
 pytestmark = pytest.mark.integration
@@ -38,7 +38,7 @@ def test_stale_cache_used_when_api_down(monkeypatch):
     def api_down(_):
         raise ConnectionError("Yahoo down")
 
-    monkeypatch.setattr(stocks, "is_fresh", lambda *_: False)
+    monkeypatch.setattr(cache, "is_fresh", lambda *_: False)
     monkeypatch.setattr(stocks, "_fetch_price_history", api_down)
     assert get_stock_history(TCS) == cached
 

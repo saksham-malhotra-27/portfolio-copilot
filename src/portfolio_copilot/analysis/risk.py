@@ -5,6 +5,7 @@ import statistics
 from collections.abc import Sequence
 from itertools import pairwise
 
+from portfolio_copilot.constants import MIN_PRICES_FOR_RETURN, MIN_PRICES_FOR_VOLATILITY
 from portfolio_copilot.data.models import DrawdownResult, PricePoint
 
 TRADING_DAYS_PER_YEAR = 252
@@ -12,8 +13,10 @@ TRADING_DAYS_PER_YEAR = 252
 
 def daily_returns(prices: Sequence[PricePoint]) -> list[float]:
     """Return from each price to the next, e.g. [0.01, -0.02, ...]."""
-    if len(prices) < 2:
-        raise ValueError(f"Need at least 2 prices, got {len(prices)}")
+    if len(prices) < MIN_PRICES_FOR_RETURN:
+        raise ValueError(
+            f"Need at least {MIN_PRICES_FOR_RETURN} prices, got {len(prices)}"
+        )
     return [
         current.price / previous.price - 1 for previous, current in pairwise(prices)
     ]
@@ -21,9 +24,11 @@ def daily_returns(prices: Sequence[PricePoint]) -> list[float]:
 
 def annualized_volatility(prices: Sequence[PricePoint]) -> float:
     """Standard deviation of daily returns, scaled to a year."""
+    if len(prices) < MIN_PRICES_FOR_VOLATILITY:
+        raise ValueError(
+            f"Volatility needs at least {MIN_PRICES_FOR_VOLATILITY} prices"
+        )
     returns = daily_returns(prices)
-    if len(returns) < 2:
-        raise ValueError("Volatility needs at least 3 prices")
     return statistics.stdev(returns) * math.sqrt(TRADING_DAYS_PER_YEAR)
 
 

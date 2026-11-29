@@ -5,11 +5,13 @@ import math
 import yfinance as yf
 
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.data.db import is_fresh, load_prices, save_prices
+from portfolio_copilot.data.cache import get_cached_prices
 from portfolio_copilot.data.models import PricePoint, Source
 
 SOURCE = Source.STOCK
 HISTORY_PERIOD = "5y"
+# yfinance raises many unrelated error types.
+REFRESH_ERRORS = (Exception,)
 
 
 def _fetch_price_history(ticker: str) -> list[PricePoint]:
@@ -32,17 +34,9 @@ def _fetch_price_history(ticker: str) -> list[PricePoint]:
 def get_stock_history(ticker: str) -> list[PricePoint]:
     """Price history for a ticker (e.g. TCS.NS, VOO), oldest first. Refreshes when the cache is stale."""
     ticker = ticker.strip().upper()
-
-    refresh_error = None
-    if not is_fresh(SOURCE, ticker):
-        try:
-            prices = _fetch_price_history(ticker)
-            save_prices(SOURCE, ticker, None, prices)
-        # yfinance raises many unrelated error types
-        except Exception as error:
-            refresh_error = error
-
-    prices = load_prices(SOURCE, ticker)
-    if not prices and refresh_error:
-        raise refresh_error
-    return prices
+    return get_cached_prices(
+        SOURCE,
+        ticker,
+        lambda: (None, _fetch_price_history(ticker)),
+        REFRESH_ERRORS,
+    )

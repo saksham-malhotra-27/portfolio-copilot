@@ -2,3 +2,7 @@
 __pycache__
 .env
 tests
+
+# local data and exploration
+scratch/
+sebi_dataset/

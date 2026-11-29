@@ -11,3 +11,7 @@ wheels/
 
 # secrets
 .env
+
+# local data and exploration
+scratch/
+sebi_dataset/

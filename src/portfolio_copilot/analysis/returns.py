@@ -4,11 +4,10 @@ import statistics
 from collections.abc import Sequence
 from datetime import date, timedelta
 
+from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_RETURN
 from portfolio_copilot.data.models import Cashflow, PricePoint, RollingReturnsSummary
 
-# average year length including leap year
-DAYS_PER_YEAR = 365.25
-# excel's XIRR convention
+# Excel's XIRR convention.
 XIRR_DAYS_PER_YEAR = 365.0
 MIN_CAGR_DAYS = 365
 MIN_ROLLING_WINDOW_YEARS = 1.0
@@ -18,7 +17,9 @@ XIRR_RATE_TOLERANCE = 1e-9
 XIRR_MAX_ITERATIONS = 200
 
 
-def _require_points(prices: Sequence[PricePoint], minimum: int = 2) -> None:
+def _require_points(
+    prices: Sequence[PricePoint], minimum: int = MIN_PRICES_FOR_RETURN
+) -> None:
     if len(prices) < minimum:
         raise ValueError(f"Need at least {minimum} prices, got {len(prices)}")
 
@@ -73,7 +74,7 @@ def rolling_returns(
         while end_index < len(prices) and prices[end_index].price_date < target_date:
             end_index += 1
         if end_index == len(prices):
-            # no full window left from here on
+            # No full window is left from here on.
             break
         window_returns.append(_annualize(start, prices[end_index]))
 
@@ -110,7 +111,7 @@ def xirr(cashflows: Sequence[Cashflow]) -> float:
         npv_mid = _npv(mid, cashflows, first_date)
         if npv_mid == 0 or (high - low) / 2 < XIRR_RATE_TOLERANCE:
             return mid
-        # same sign as the low end: the root is above mid
+        # Same sign as the low end means the root is above mid.
         if npv_mid * npv_low > 0:
             low, npv_low = mid, npv_mid
         else:

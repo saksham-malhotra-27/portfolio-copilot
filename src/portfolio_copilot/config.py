@@ -13,12 +13,12 @@ class LLMProvider(StrEnum):
     ANTHROPIC = "anthropic"
 
 
-# looks up the environment vars automatically
+# Reads values from environment variables automatically.
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
 
     llm_provider: LLMProvider = LLMProvider.GOOGLE
-    # None means the provider's default model
+    # None means the provider's default model.
     llm_model: str | None = None
     google_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None

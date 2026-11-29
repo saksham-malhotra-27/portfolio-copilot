@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from portfolio_copilot.data import mutual_funds
+from portfolio_copilot.data import cache, mutual_funds
 from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
 
 pytestmark = pytest.mark.integration
@@ -52,9 +52,8 @@ def test_stale_cache_used_when_api_down(monkeypatch):
     def api_down(_):
         raise httpx.ConnectError("API down")
 
-    monkeypatch.setattr(
-        mutual_funds, "is_fresh", lambda *_: False
-    )  # pretend the cache is stale
+    # Pretend the cache is stale.
+    monkeypatch.setattr(cache, "is_fresh", lambda *_: False)
     monkeypatch.setattr(mutual_funds, "_fetch_nav_history", api_down)
     assert get_mf_history(PARAG_PARIKH_FLEXI_CAP_DIRECT) == cached
 
