@@ -10,5 +10,8 @@ HUMAN_NODE = "human"
 AGENT_NODE = "agent"
 TOOLS_NODE = "tools"
 
+# State key that holds the conversation in MessagesState.
+MESSAGES_KEY = "messages"
+
 # Key of the payload the human node sends with interrupt().
 QUESTION_KEY = "question"

@@ -14,9 +14,10 @@ from portfolio_copilot.data.models import PricePoint
 from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
 from portfolio_copilot.data.stocks import get_stock_history
 
-DEFAULT_SEARCH_LIMIT = 5
+TOOL_SEARCH_LIMIT = 5
 PERCENT = 100
 PERCENT_DECIMALS = 2
+JSON_DUMP_MODE = "json"
 
 
 class PerformanceReport(BaseModel):
@@ -48,11 +49,13 @@ class RollingReturnsReport(BaseModel):
     positive_share_pct: float
 
 
-def _pct(value: float) -> float:
+def _to_pct(value: float) -> float:
     return round(value * PERCENT, PERCENT_DECIMALS)
 
 
-def _last_years(prices: Sequence[PricePoint], years: float | None) -> list[PricePoint]:
+def _slice_last_years(
+    prices: Sequence[PricePoint], years: float | None
+) -> list[PricePoint]:
     """Keep only the last `years` of history, or everything when years is None."""
     if not prices:
         raise ValueError("No price history available")
@@ -62,48 +65,50 @@ def _last_years(prices: Sequence[PricePoint], years: float | None) -> list[Price
     return [point for point in prices if point.price_date >= cutoff]
 
 
-def _performance(
+def _build_performance_report(
     symbol: str, prices: Sequence[PricePoint], years: float | None
 ) -> dict:
-    window = _last_years(prices, years)
-    if len(window) < MIN_PRICES_FOR_VOLATILITY:
+    window_prices = _slice_last_years(prices, years)
+    if len(window_prices) < MIN_PRICES_FOR_VOLATILITY:
         raise ValueError(f"Not enough price history for {symbol} in that period")
 
     try:
-        cagr_pct = _pct(cagr(window))
+        cagr_pct = _to_pct(cagr(window_prices))
     except ValueError:
         # Under a year, annualizing would exaggerate the return.
         cagr_pct = None
 
-    drawdown = max_drawdown(window)
+    drawdown = max_drawdown(window_prices)
     report = PerformanceReport(
         symbol=symbol,
-        period_start=window[0].price_date,
-        period_end=window[-1].price_date,
-        start_price=window[0].price,
-        end_price=window[-1].price,
-        absolute_return_pct=_pct(absolute_return(window)),
+        period_start=window_prices[0].price_date,
+        period_end=window_prices[-1].price_date,
+        start_price=window_prices[0].price,
+        end_price=window_prices[-1].price,
+        absolute_return_pct=_to_pct(absolute_return(window_prices)),
         cagr_pct=cagr_pct,
-        annualized_volatility_pct=_pct(annualized_volatility(window)),
-        max_drawdown_pct=_pct(drawdown.max_drawdown),
+        annualized_volatility_pct=_to_pct(annualized_volatility(window_prices)),
+        max_drawdown_pct=_to_pct(drawdown.max_drawdown),
         drawdown_peak_date=drawdown.peak_date,
         drawdown_trough_date=drawdown.trough_date,
     )
-    return report.model_dump(mode="json")
+    return report.model_dump(mode=JSON_DUMP_MODE)
 
 
-def _rolling(symbol: str, prices: Sequence[PricePoint], window_years: float) -> dict:
+def _build_rolling_report(
+    symbol: str, prices: Sequence[PricePoint], window_years: float
+) -> dict:
     summary = rolling_returns(prices, window_years)
     report = RollingReturnsReport(
         symbol=symbol,
         window_years=summary.window_years,
         window_count=summary.window_count,
-        worst_pct=_pct(summary.min_return),
-        median_pct=_pct(summary.median_return),
-        best_pct=_pct(summary.max_return),
-        positive_share_pct=_pct(summary.positive_share),
+        worst_pct=_to_pct(summary.min_return),
+        median_pct=_to_pct(summary.median_return),
+        best_pct=_to_pct(summary.max_return),
+        positive_share_pct=_to_pct(summary.positive_share),
     )
-    return report.model_dump(mode="json")
+    return report.model_dump(mode=JSON_DUMP_MODE)
 
 
 @tool
@@ -111,7 +116,7 @@ def search_mutual_funds(
     query: Annotated[
         str, "Fund name or part of it, e.g. 'parag parikh flexi cap direct growth'"
     ],
-    limit: Annotated[int, "Maximum number of results"] = DEFAULT_SEARCH_LIMIT,
+    limit: Annotated[int, "Maximum number of results"] = TOOL_SEARCH_LIMIT,
 ) -> list[dict]:
     """Search Indian mutual funds by name and get their scheme codes.
 
@@ -138,7 +143,7 @@ def mutual_fund_performance(
     with dates). All percentages are already multiplied by 100. When comparing funds,
     use the same `years` for each so the periods match.
     """
-    return _performance(scheme_code, get_mf_history(scheme_code), years)
+    return _build_performance_report(scheme_code, get_mf_history(scheme_code), years)
 
 
 @tool
@@ -157,7 +162,7 @@ def stock_performance(
     Gives absolute return, CAGR (empty if under a year), annualized volatility and
     max drawdown with dates. All percentages are already multiplied by 100.
     """
-    return _performance(ticker, get_stock_history(ticker), years)
+    return _build_performance_report(ticker, get_stock_history(ticker), years)
 
 
 @tool
@@ -172,7 +177,7 @@ def mutual_fund_rolling_returns(
     money. Use it for questions like 'how likely was I to lose money holding this for
     3 years?' or 'how reliable is this fund?'.
     """
-    return _rolling(scheme_code, get_mf_history(scheme_code), window_years)
+    return _build_rolling_report(scheme_code, get_mf_history(scheme_code), window_years)
 
 
 @tool
@@ -188,7 +193,7 @@ def stock_rolling_returns(
     Returns the worst, median and best yearly return across all `window_years` long
     periods, plus the percentage of periods that made money.
     """
-    return _rolling(ticker, get_stock_history(ticker), window_years)
+    return _build_rolling_report(ticker, get_stock_history(ticker), window_years)
 
 
 TOOLS = [

@@ -28,6 +28,7 @@ portfolio-copilot = "portfolio_copilot.main:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["integration: needs internet and the running Postgres"]
 
 [build-system]

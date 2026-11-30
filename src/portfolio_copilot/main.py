@@ -11,15 +11,30 @@ from portfolio_copilot.agent.checkpointer import get_checkpointer
 from portfolio_copilot.agent.factory import create_llm
 from portfolio_copilot.agent.graph import build_graph
 from portfolio_copilot.config import LLMProvider, get_settings
-from portfolio_copilot.constants import AGENT_NODE, QUESTION_KEY
+from portfolio_copilot.constants import AGENT_NODE, MESSAGES_KEY, QUESTION_KEY
 from portfolio_copilot.data.db import init_db
 from portfolio_copilot.lifecycle import close_resources
 
 EXIT_COMMANDS = {"exit", "quit"}
 RECURSION_LIMIT = 50
+
 MESSAGES_STREAM = "messages"
 UPDATES_STREAM = "updates"
 STREAM_MODES = [MESSAGES_STREAM, UPDATES_STREAM]
+STREAM_VERSION = "v2"
+PART_TYPE_KEY = "type"
+PART_DATA_KEY = "data"
+NODE_METADATA_KEY = "langgraph_node"
+
+CONFIGURABLE_KEY = "configurable"
+THREAD_ID_KEY = "thread_id"
+RECURSION_LIMIT_KEY = "recursion_limit"
+
+AI_PREFIX = "AI: "
+USER_PROMPT = "\nYou: "
+TOOL_CALL_NOTE = "  [calling {name}]"
+THREAD_NOTE = "Thread: {thread_id}\n"
+SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
 
 
 def _parse_args() -> argparse.Namespace:
@@ -44,16 +59,18 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _get_config(
+def _build_config(
     thread_id: str, recursion_limit: int = RECURSION_LIMIT
 ) -> RunnableConfig:
     return {
-        "configurable": {"thread_id": thread_id},
-        "recursion_limit": recursion_limit,
+        CONFIGURABLE_KEY: {THREAD_ID_KEY: thread_id},
+        RECURSION_LIMIT_KEY: recursion_limit,
     }
 
 
-def _pending_question(app: CompiledStateGraph, config: RunnableConfig) -> str | None:
+def _get_pending_question(
+    app: CompiledStateGraph, config: RunnableConfig
+) -> str | None:
     """The question the thread is paused on, or None if it isn't waiting for the user."""
     for task in app.get_state(config).tasks:
         for interrupt in task.interrupts:
@@ -63,37 +80,39 @@ def _pending_question(app: CompiledStateGraph, config: RunnableConfig) -> str | 
 
 def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -> str:
     """Run the graph until it pauses, printing AI text and tool calls live. Returns the last AI text."""
-    last_text = ""
-    current_id = None
+    last_ai_text = ""
+    current_message_id = None
 
-    for part in app.stream(graph_input, config, stream_mode=STREAM_MODES, version="v2"):
-        if part["type"] == MESSAGES_STREAM:
-            message, metadata = part["data"]
-            if metadata.get("langgraph_node") != AGENT_NODE or not message.text:
+    for part in app.stream(
+        graph_input, config, stream_mode=STREAM_MODES, version=STREAM_VERSION
+    ):
+        if part[PART_TYPE_KEY] == MESSAGES_STREAM:
+            message, metadata = part[PART_DATA_KEY]
+            if metadata.get(NODE_METADATA_KEY) != AGENT_NODE or not message.text:
                 continue
-            if message.id != current_id:
-                if current_id is not None:
+            if message.id != current_message_id:
+                if current_message_id is not None:
                     print()
-                current_id, last_text = message.id, ""
-                print("AI: ", end="")
+                current_message_id, last_ai_text = message.id, ""
+                print(AI_PREFIX, end="")
             print(message.text, end="", flush=True)
-            last_text += message.text
+            last_ai_text += message.text
 
-        elif part["type"] == UPDATES_STREAM:
-            agent_update = part["data"].get(AGENT_NODE)
+        elif part[PART_TYPE_KEY] == UPDATES_STREAM:
+            agent_update = part[PART_DATA_KEY].get(AGENT_NODE)
             if not agent_update:
                 continue
-            for message in agent_update["messages"]:
+            for message in agent_update[MESSAGES_KEY]:
                 for tool_call in getattr(message, "tool_calls", []):
                     # End the streamed line before the tool note.
-                    if current_id is not None:
+                    if current_message_id is not None:
                         print()
-                        current_id = None
-                    print(f"  [calling {tool_call['name']}]")
+                        current_message_id = None
+                    print(TOOL_CALL_NOTE.format(name=tool_call["name"]))
 
-    if current_id is not None:
+    if current_message_id is not None:
         print()
-    return last_text
+    return last_ai_text
 
 
 def main() -> None:
@@ -105,33 +124,33 @@ def main() -> None:
     app = build_graph(llm, checkpointer)
 
     thread_id = args.thread or str(uuid.uuid4())
-    config = _get_config(thread_id)
-    print(f"Thread: {thread_id}\n")
+    config = _build_config(thread_id)
+    print(THREAD_NOTE.format(thread_id=thread_id))
 
     try:
-        streamed = ""
-        if _pending_question(app, config) is None:
+        streamed_text = ""
+        if _get_pending_question(app, config) is None:
             # Not waiting for the user, so start a new thread or finish an interrupted turn.
-            graph_input = None if app.get_state(config).next else {"messages": []}
-            streamed = _stream_turn(app, graph_input, config)
+            graph_input = None if app.get_state(config).next else {MESSAGES_KEY: []}
+            streamed_text = _stream_turn(app, graph_input, config)
 
-        while (question := _pending_question(app, config)) is not None:
-            if question.strip() != streamed.strip():
-                print(f"AI: {question}")
+        while (question := _get_pending_question(app, config)) is not None:
+            if question.strip() != streamed_text.strip():
+                print(f"{AI_PREFIX}{question}")
 
-            user_input = input("\nYou: ").strip()
+            user_input = input(USER_PROMPT).strip()
             if user_input.lower() in EXIT_COMMANDS:
                 break
             if not user_input:
                 # Don't print the same question again.
-                streamed = question
+                streamed_text = question
                 continue
 
             print()
-            streamed = _stream_turn(app, Command(resume=user_input), config)
+            streamed_text = _stream_turn(app, Command(resume=user_input), config)
 
     except KeyboardInterrupt:
         print()
     finally:
-        print(f"\nConversation saved. Continue with --thread {thread_id}")
+        print(SAVED_NOTE.format(thread_id=thread_id))
         close_resources()

@@ -49,7 +49,7 @@ def test_conversation_survives_restart():
     second_run = build_graph(FakeToolModel(messages=iter([])), get_checkpointer())
     state = second_run.get_state(config)
 
-    assert [m.content for m in state.values["messages"]] == [
+    assert [message.content for message in state.values["messages"]] == [
         "first question",
         "first answer",
     ]

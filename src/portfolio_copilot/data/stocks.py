@@ -10,6 +10,7 @@ from portfolio_copilot.data.models import PricePoint, Source
 
 SOURCE = Source.STOCK
 HISTORY_PERIOD = "5y"
+CLOSE_COLUMN = "Close"
 # yfinance raises many unrelated error types.
 REFRESH_ERRORS = (Exception,)
 
@@ -26,7 +27,7 @@ def _fetch_price_history(ticker: str) -> list[PricePoint]:
 
     return [
         PricePoint(price_date=timestamp.date(), price=float(close))
-        for timestamp, close in history["Close"].items()
+        for timestamp, close in history[CLOSE_COLUMN].items()
         if not math.isnan(close) and close > 0
     ]
 

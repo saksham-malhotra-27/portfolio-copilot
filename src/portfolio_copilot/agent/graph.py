@@ -11,7 +11,13 @@ from langgraph.prebuilt import ToolNode
 from langgraph.types import interrupt
 
 from portfolio_copilot.agent.tools import TOOLS
-from portfolio_copilot.constants import AGENT_NODE, HUMAN_NODE, QUESTION_KEY, TOOLS_NODE
+from portfolio_copilot.constants import (
+    AGENT_NODE,
+    HUMAN_NODE,
+    MESSAGES_KEY,
+    QUESTION_KEY,
+    TOOLS_NODE,
+)
 
 SYSTEM_PROMPT = """You are a research assistant for Indian mutual funds and stocks.
 Today's date is {today}.
@@ -42,32 +48,34 @@ def build_graph(
     """Compile the agent graph for this model, saving every step with the checkpointer."""
     llm_with_tools = llm.bind_tools(TOOLS)
 
-    def human(state: MessagesState) -> dict:
+    def _ask_human(state: MessagesState) -> dict:
         """Pause and wait for the user, showing the AI's last reply as the prompt."""
-        messages = state["messages"]
+        messages = state[MESSAGES_KEY]
         question = messages[-1].text if messages else FIRST_QUESTION
         answer = interrupt({QUESTION_KEY: question})
-        return {"messages": [HumanMessage(content=answer)]}
+        return {MESSAGES_KEY: [HumanMessage(content=answer)]}
 
-    def agent(state: MessagesState) -> dict:
+    def _call_agent(state: MessagesState) -> dict:
         """Ask the LLM what to do next: answer, or call tools."""
         system_message = SystemMessage(
             SYSTEM_PROMPT.format(today=date.today().isoformat())
         )
-        response = llm_with_tools.invoke([system_message, *state["messages"]])
-        return {"messages": [response]}
+        response = llm_with_tools.invoke([system_message, *state[MESSAGES_KEY]])
+        return {MESSAGES_KEY: [response]}
 
-    def route_after_agent(state: MessagesState) -> str:
+    def _route_after_agent(state: MessagesState) -> str:
         """Run tools if the LLM asked for any, otherwise hand back to the user."""
-        return TOOLS_NODE if state["messages"][-1].tool_calls else HUMAN_NODE
+        return TOOLS_NODE if state[MESSAGES_KEY][-1].tool_calls else HUMAN_NODE
 
     graph = StateGraph(MessagesState)
-    graph.add_node(HUMAN_NODE, human)
-    graph.add_node(AGENT_NODE, agent)
+    graph.add_node(HUMAN_NODE, _ask_human)
+    graph.add_node(AGENT_NODE, _call_agent)
     graph.add_node(TOOLS_NODE, ToolNode(TOOLS, handle_tool_errors=True))
     graph.add_edge(START, HUMAN_NODE)
     graph.add_edge(HUMAN_NODE, AGENT_NODE)
-    graph.add_conditional_edges(AGENT_NODE, route_after_agent, [TOOLS_NODE, HUMAN_NODE])
+    graph.add_conditional_edges(
+        AGENT_NODE, _route_after_agent, [TOOLS_NODE, HUMAN_NODE]
+    )
     graph.add_edge(TOOLS_NODE, AGENT_NODE)
 
     return graph.compile(checkpointer=checkpointer)

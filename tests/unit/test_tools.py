@@ -6,6 +6,7 @@ import pytest
 
 from portfolio_copilot.agent import tools
 from portfolio_copilot.data.models import PricePoint, SchemeSearchResult
+from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 START = date(2020, 1, 1)
 DAYS_PER_YEAR = 365.25
@@ -52,9 +53,11 @@ def fake_stock_history(monkeypatch):
 
 def test_performance_report_for_steady_growth(fake_mf_history):
     fake_mf_history(_growth_series(years=2))
-    report = tools.mutual_fund_performance.invoke({"scheme_code": "122639"})
+    report = tools.mutual_fund_performance.invoke(
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+    )
 
-    assert report["symbol"] == "122639"
+    assert report["symbol"] == PARAG_PARIKH_FLEXI_CAP_DIRECT
     assert report["period_start"] == "2020-01-01"  # dates come back as JSON strings
     assert report["cagr_pct"] == pytest.approx(10.0, abs=0.01)
     assert report["absolute_return_pct"] == pytest.approx(21.0, abs=0.1)  # 1.1 ** 2 - 1
@@ -64,7 +67,9 @@ def test_performance_report_for_steady_growth(fake_mf_history):
 
 def test_years_limits_the_period(fake_mf_history):
     fake_mf_history(_growth_series(years=6))
-    report = tools.mutual_fund_performance.invoke({"scheme_code": "122639", "years": 1})
+    report = tools.mutual_fund_performance.invoke(
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "years": 1}
+    )
 
     period_days = (
         date.fromisoformat(report["period_end"])
@@ -77,7 +82,7 @@ def test_years_limits_the_period(fake_mf_history):
 def test_short_period_has_no_cagr(fake_mf_history):
     fake_mf_history(_growth_series(years=2))
     report = tools.mutual_fund_performance.invoke(
-        {"scheme_code": "122639", "years": 0.5}
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "years": 0.5}
     )
 
     assert report["cagr_pct"] is None
@@ -86,7 +91,9 @@ def test_short_period_has_no_cagr(fake_mf_history):
 
 def test_drawdown_is_reported_with_dates(fake_mf_history):
     fake_mf_history(_series([100, 120, 90, 130]))
-    report = tools.mutual_fund_performance.invoke({"scheme_code": "122639"})
+    report = tools.mutual_fund_performance.invoke(
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+    )
 
     assert report["max_drawdown_pct"] == pytest.approx(-25.0)
     assert report["drawdown_peak_date"] == "2020-01-02"
@@ -96,7 +103,9 @@ def test_drawdown_is_reported_with_dates(fake_mf_history):
 def test_not_enough_history_raises(fake_mf_history):
     fake_mf_history(_series([100, 110]))
     with pytest.raises(ValueError):
-        tools.mutual_fund_performance.invoke({"scheme_code": "122639"})
+        tools.mutual_fund_performance.invoke(
+            {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+        )
 
 
 def test_stock_performance_uses_ticker(fake_stock_history):
@@ -109,7 +118,7 @@ def test_stock_performance_uses_ticker(fake_stock_history):
 def test_rolling_returns_report(fake_mf_history):
     fake_mf_history(_growth_series(years=3))
     report = tools.mutual_fund_rolling_returns.invoke(
-        {"scheme_code": "122639", "window_years": 1}
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "window_years": 1}
     )
 
     assert report["window_count"] > 0
@@ -128,10 +137,12 @@ def test_search_returns_plain_dicts(monkeypatch):
     monkeypatch.setattr(tools, "search_mf", lambda _query, _limit: fake_results)
 
     results = tools.search_mutual_funds.invoke({"query": "parag parikh"})
-    assert results == [{"scheme_code": "122639", "name": "Parag Parikh Flexi Cap"}]
+    assert results == [
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "name": "Parag Parikh Flexi Cap"}
+    ]
 
 
 def test_every_tool_has_a_unique_name_and_description():
-    names = [t.name for t in tools.TOOLS]
+    names = [tool_item.name for tool_item in tools.TOOLS]
     assert len(names) == len(set(names))
-    assert all(t.description for t in tools.TOOLS)
+    assert all(tool_item.description for tool_item in tools.TOOLS)

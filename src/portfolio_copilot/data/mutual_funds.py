@@ -14,6 +14,7 @@ BASE_URL = "https://api.mfapi.in/mf"
 SOURCE = Source.MUTUAL_FUND
 API_DATE_FORMAT = "%d-%m-%Y"
 DEFAULT_SEARCH_LIMIT = 10
+SEARCH_QUERY_PARAM = "q"
 REFRESH_ERRORS = (httpx.HTTPError, ValueError)
 
 
@@ -72,6 +73,8 @@ def search_mf(
     query: str, limit: int = DEFAULT_SEARCH_LIMIT
 ) -> list[SchemeSearchResult]:
     """Find schemes by name."""
-    response = get_http_client().get(f"{BASE_URL}/search", params={"q": query})
+    response = get_http_client().get(
+        f"{BASE_URL}/search", params={SEARCH_QUERY_PARAM: query}
+    )
     response.raise_for_status()
     return [SchemeSearchResult.model_validate(hit) for hit in response.json()[:limit]]

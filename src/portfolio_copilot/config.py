@@ -1,3 +1,5 @@
+"""App settings loaded from the environment and .env."""
+
 from enum import StrEnum
 from functools import cache
 
@@ -13,8 +15,9 @@ class LLMProvider(StrEnum):
     ANTHROPIC = "anthropic"
 
 
-# Reads values from environment variables automatically.
 class Settings(BaseSettings):
+    """Settings read from environment variables automatically."""
+
     model_config = SettingsConfigDict(extra="ignore")
 
     llm_provider: LLMProvider = LLMProvider.GOOGLE
@@ -31,4 +34,5 @@ class Settings(BaseSettings):
 
 @cache
 def get_settings() -> Settings:
+    """The app's settings, loaded once."""
     return Settings()

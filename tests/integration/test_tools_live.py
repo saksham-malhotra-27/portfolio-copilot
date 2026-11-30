@@ -3,17 +3,18 @@
 import pytest
 
 from portfolio_copilot.agent import tools
+from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 pytestmark = pytest.mark.integration
-
-PARAG_PARIKH_FLEXI_CAP_DIRECT = "122639"
 
 
 def test_search_then_performance():
     results = tools.search_mutual_funds.invoke(
         {"query": "parag parikh flexi cap direct growth"}
     )
-    assert any(r["scheme_code"] == PARAG_PARIKH_FLEXI_CAP_DIRECT for r in results)
+    assert any(
+        result["scheme_code"] == PARAG_PARIKH_FLEXI_CAP_DIRECT for result in results
+    )
 
     report = tools.mutual_fund_performance.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "years": 3}

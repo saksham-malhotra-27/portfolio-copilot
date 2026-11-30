@@ -6,8 +6,9 @@ import pytest
 
 from portfolio_copilot.data import cache
 from portfolio_copilot.data.models import PricePoint, Source
+from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
-SYMBOL = "122639"
+SYMBOL = PARAG_PARIKH_FLEXI_CAP_DIRECT
 CACHED = [PricePoint(price_date=date(2020, 1, 1), price=100)]
 FETCHED = [
     PricePoint(price_date=date(2020, 1, 1), price=100),

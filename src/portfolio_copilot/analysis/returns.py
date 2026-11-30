@@ -29,7 +29,7 @@ def _annualize(start: PricePoint, end: PricePoint) -> float:
     return (end.price / start.price) ** (1 / years) - 1
 
 
-def _npv(rate: float, cashflows: Sequence[Cashflow], first_date: date) -> float:
+def _compute_npv(rate: float, cashflows: Sequence[Cashflow], first_date: date) -> float:
     return sum(
         flow.amount
         / (1 + rate) ** ((flow.flow_date - first_date).days / XIRR_DAYS_PER_YEAR)
@@ -66,11 +66,11 @@ def rolling_returns(
     if window_years < MIN_ROLLING_WINDOW_YEARS:
         raise ValueError(f"Window must be at least {MIN_ROLLING_WINDOW_YEARS} year")
 
-    window = timedelta(days=round(window_years * DAYS_PER_YEAR))
+    window_length = timedelta(days=round(window_years * DAYS_PER_YEAR))
     window_returns = []
     end_index = 0
     for start in prices:
-        target_date = start.price_date + window
+        target_date = start.price_date + window_length
         while end_index < len(prices) and prices[end_index].price_date < target_date:
             end_index += 1
         if end_index == len(prices):
@@ -87,7 +87,8 @@ def rolling_returns(
         min_return=min(window_returns),
         median_return=statistics.median(window_returns),
         max_return=max(window_returns),
-        positive_share=sum(r > 0 for r in window_returns) / len(window_returns),
+        positive_share=sum(window_return > 0 for window_return in window_returns)
+        / len(window_returns),
     )
 
 
@@ -102,13 +103,13 @@ def xirr(cashflows: Sequence[Cashflow]) -> float:
 
     first_date = min(flow.flow_date for flow in cashflows)
     low, high = XIRR_LOWER_RATE, XIRR_UPPER_RATE
-    npv_low = _npv(low, cashflows, first_date)
-    if npv_low * _npv(high, cashflows, first_date) > 0:
+    npv_low = _compute_npv(low, cashflows, first_date)
+    if npv_low * _compute_npv(high, cashflows, first_date) > 0:
         raise ValueError(f"XIRR has no solution between {low:.0%} and {high:.0%}")
 
     for _ in range(XIRR_MAX_ITERATIONS):
         mid = (low + high) / 2
-        npv_mid = _npv(mid, cashflows, first_date)
+        npv_mid = _compute_npv(mid, cashflows, first_date)
         if npv_mid == 0 or (high - low) / 2 < XIRR_RATE_TOLERANCE:
             return mid
         # Same sign as the low end means the root is above mid.

@@ -11,6 +11,7 @@ from langgraph.types import Command
 from portfolio_copilot.agent import tools
 from portfolio_copilot.agent.graph import FIRST_QUESTION, build_graph
 from portfolio_copilot.data.models import PricePoint
+from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 
 class FakeToolModel(GenericFakeChatModel):
@@ -67,7 +68,9 @@ def test_plain_answer_goes_back_to_the_user():
 def test_tool_call_runs_the_tool_then_answers(monkeypatch):
     monkeypatch.setattr(tools, "get_mf_history", lambda _code: _growth_series())
     llm = _fake_llm(
-        _tool_call("mutual_fund_performance", {"scheme_code": "122639"}),
+        _tool_call(
+            "mutual_fund_performance", {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+        ),
         AIMessage(content="The CAGR is about 10%"),
     )
     app = build_graph(llm, InMemorySaver())
@@ -78,9 +81,9 @@ def test_tool_call_runs_the_tool_then_answers(monkeypatch):
 
     assert result["__interrupt__"][0].value["question"] == "The CAGR is about 10%"
     tool_messages = [
-        m
-        for m in app.get_state(config).values["messages"]
-        if isinstance(m, ToolMessage)
+        message
+        for message in app.get_state(config).values["messages"]
+        if isinstance(message, ToolMessage)
     ]
     assert len(tool_messages) == 1
     assert "cagr_pct" in tool_messages[0].content
@@ -90,7 +93,9 @@ def test_tool_error_is_sent_back_to_the_llm(monkeypatch):
     two_points = _growth_series(days=2)  # too short: the tool raises ValueError
     monkeypatch.setattr(tools, "get_mf_history", lambda _code: two_points)
     llm = _fake_llm(
-        _tool_call("mutual_fund_performance", {"scheme_code": "122639"}),
+        _tool_call(
+            "mutual_fund_performance", {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+        ),
         AIMessage(content="Sorry, not enough data for that fund"),
     )
     app = build_graph(llm, InMemorySaver())
@@ -100,9 +105,9 @@ def test_tool_error_is_sent_back_to_the_llm(monkeypatch):
     result = app.invoke(Command(resume="how did this fund do?"), config)
 
     tool_message = next(
-        m
-        for m in app.get_state(config).values["messages"]
-        if isinstance(m, ToolMessage)
+        message
+        for message in app.get_state(config).values["messages"]
+        if isinstance(message, ToolMessage)
     )
     assert tool_message.status == "error"
     assert "Not enough price history" in tool_message.content

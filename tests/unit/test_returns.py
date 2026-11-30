@@ -74,7 +74,8 @@ def test_xirr_monthly_sip_has_zero_npv():
     rate = xirr(flows)
     first = flows[0].flow_date
     npv = sum(
-        f.amount / (1 + rate) ** ((f.flow_date - first).days / 365) for f in flows
+        flow.amount / (1 + rate) ** ((flow.flow_date - first).days / 365)
+        for flow in flows
     )
     assert npv == pytest.approx(0, abs=0.01)
     assert rate > 0  # 66,000 back on 60,000 invested

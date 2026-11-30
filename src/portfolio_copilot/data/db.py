@@ -12,7 +12,7 @@ from portfolio_copilot.data.models import PricePoint, Source
 # CREATE TABLE IF NOT EXISTS never alters a table, so a new Source needs a migration.
 SOURCE_VALUES_SQL = ", ".join(f"'{source.value}'" for source in Source)
 
-SCHEMA = [
+SCHEMA_STATEMENTS = [
     f"""
     CREATE TABLE IF NOT EXISTS instruments (
         source       TEXT NOT NULL CHECK (source IN ({SOURCE_VALUES_SQL})),
@@ -55,7 +55,7 @@ def get_pool() -> ConnectionPool:
 def init_db() -> None:
     """Create tables if they don't exist. Safe to call on every startup."""
     with get_pool().connection() as conn:
-        for statement in SCHEMA:
+        for statement in SCHEMA_STATEMENTS:
             conn.execute(statement)
 
 

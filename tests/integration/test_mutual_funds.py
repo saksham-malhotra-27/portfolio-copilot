@@ -5,10 +5,9 @@ import pytest
 
 from portfolio_copilot.data import cache, mutual_funds
 from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
+from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 pytestmark = pytest.mark.integration
-
-PARAG_PARIKH_FLEXI_CAP_DIRECT = "122639"
 
 
 def test_search_finds_scheme():
