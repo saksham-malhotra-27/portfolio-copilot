@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     db_pool_max_size: int = 5
     cache_max_age_hours: int = 12
     http_timeout_seconds: float = 15.0
+    # Kept together because the chunks.embedding column size must match the model output.
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 768
 
 
 @cache
