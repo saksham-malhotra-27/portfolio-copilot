@@ -1,0 +1,161 @@
+"""Where ingested circulars go: the ChunkStore protocol and the Postgres implementation."""
+
+from functools import cache
+from typing import Protocol
+
+from pgvector import Vector
+from pgvector.psycopg import register_vector
+from psycopg import Connection, Cursor
+from psycopg_pool import ConnectionPool
+
+from portfolio_copilot.constants import ChunkStoreType
+from portfolio_copilot.data.db import create_pool
+from portfolio_copilot.rag.models import DocumentRecord, PreparedSection
+from portfolio_copilot.rag.schema import init_rag_db
+
+SELECT_CONTENT_HASH_SQL = (
+    "SELECT content_hash FROM documents WHERE circular_number = %s"
+)
+DELETE_DOCUMENT_SQL = "DELETE FROM documents WHERE circular_number = %s"
+INSERT_DOCUMENT_SQL = """
+    INSERT INTO documents (
+        circular_number, title, subject_raw, issue_date, effective_date, department,
+        circular_type, source_url, supersession_status, validity_status,
+        superseded_by, is_current, content_hash
+    )
+    VALUES (
+        %(circular_number)s, %(title)s, %(subject_raw)s, %(issue_date)s, %(effective_date)s,
+        %(department)s, %(circular_type)s, %(source_url)s, %(supersession_status)s,
+        %(validity_status)s, %(superseded_by)s, %(is_current)s, %(content_hash)s
+    )
+    RETURNING id
+"""
+INSERT_SECTION_SQL = """
+    INSERT INTO sections (document_id, section_index, section_path, heading, content)
+    VALUES (%s, %s, %s, %s, %s)
+    RETURNING id
+"""
+INSERT_CHUNK_SQL = """
+    INSERT INTO chunks (
+        section_id, chunk_index, content, embedded_text, embedding, embedding_model
+    )
+    VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+
+class ChunkStore(Protocol):
+    """Anything that can hold documents with their sections and embedded chunks."""
+
+    def get_content_hash(self, circular_number: str) -> str | None: ...
+
+    def save_document(
+        self,
+        document: DocumentRecord,
+        sections: list[PreparedSection],
+        embedding_model: str,
+    ) -> None: ...
+
+
+class PostgresChunkStore:
+    """Documents, sections and chunks in the Postgres tables from rag/schema.py."""
+
+    def __init__(self, pool: ConnectionPool) -> None:
+        self.pool = pool
+
+    def get_content_hash(self, circular_number: str) -> str | None:
+        """The stored hash for this circular, or None if it was never ingested."""
+        with self.pool.connection() as conn:
+            row = conn.execute(SELECT_CONTENT_HASH_SQL, (circular_number,)).fetchone()
+        return row[0] if row else None
+
+    def save_document(
+        self,
+        document: DocumentRecord,
+        sections: list[PreparedSection],
+        embedding_model: str,
+    ) -> None:
+        """Replace any old version of the document in one transaction; CASCADE drops its old rows."""
+        with (
+            self.pool.connection() as conn,
+            conn.transaction(),
+            conn.cursor() as cursor,
+        ):
+            cursor.execute(DELETE_DOCUMENT_SQL, (document.circular_number,))
+            document_id = cursor.execute(
+                INSERT_DOCUMENT_SQL, document.model_dump()
+            ).fetchone()[0]
+            section_ids = self._insert_sections(cursor, document_id, sections)
+            cursor.executemany(
+                INSERT_CHUNK_SQL,
+                [
+                    (
+                        section_id,
+                        embedded.chunk.index,
+                        embedded.chunk.content,
+                        embedded.chunk.embedded_text,
+                        Vector(embedded.embedding),
+                        embedding_model,
+                    )
+                    for section_id, prepared in zip(section_ids, sections, strict=True)
+                    for embedded in prepared.chunks
+                ],
+            )
+
+    @staticmethod
+    def _insert_sections(
+        cursor: Cursor, document_id: int, sections: list[PreparedSection]
+    ) -> list[int]:
+        """Insert every section in one batch and return their ids in the same order."""
+        cursor.executemany(
+            INSERT_SECTION_SQL,
+            [
+                (
+                    document_id,
+                    prepared.section.index,
+                    prepared.section.path,
+                    prepared.section.heading,
+                    prepared.section.content,
+                )
+                for prepared in sections
+            ],
+            returning=True,
+        )
+        # With returning=True each inserted row is its own result set.
+        section_ids: list[int] = []
+        if not sections:
+            return section_ids
+        while True:
+            section_ids.append(cursor.fetchone()[0])
+            if not cursor.nextset():
+                return section_ids
+
+
+def _register_vector_type(conn: Connection) -> None:
+    """Teach a new connection the VECTOR type, then commit so the pool gets it back idle."""
+    register_vector(conn)
+    conn.commit()
+
+
+@cache
+def _get_rag_pool() -> ConnectionPool:
+    """A separate pool, because every connection needs the VECTOR type registered."""
+    return create_pool(configure=_register_vector_type)
+
+
+def get_chunk_store(
+    store_type: ChunkStoreType = ChunkStoreType.POSTGRES,
+) -> ChunkStore:
+    """The chunk store for this type, with its tables created first."""
+    match store_type:
+        case ChunkStoreType.POSTGRES:
+            # The vector extension must exist before a connection can register its type.
+            init_rag_db()
+            return PostgresChunkStore(_get_rag_pool())
+        case _:
+            raise ValueError(f"Unsupported chunk store type: {store_type}")
+
+
+def close_chunk_store() -> None:
+    """Close the RAG pool, only if it was ever opened."""
+    if _get_rag_pool.cache_info().currsize:
+        _get_rag_pool().close()

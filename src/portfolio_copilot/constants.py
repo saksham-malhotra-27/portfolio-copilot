@@ -29,3 +29,9 @@ class DocumentSourceType(StrEnum):
     """Circular sources that get_source can build."""
 
     PARQUET = auto()
+
+
+class ChunkStoreType(StrEnum):
+    """Chunk stores that get_chunk_store can build."""
+
+    POSTGRES = auto()

@@ -1,8 +1,10 @@
 """Postgres connection, schema setup and price cache helpers."""
 
+from collections.abc import Callable
 from functools import cache
 from typing import Any
 
+from psycopg import Connection
 from psycopg.rows import class_row
 from psycopg_pool import ConnectionPool
 
@@ -34,14 +36,18 @@ SCHEMA_STATEMENTS = [
 ]
 
 
-def create_pool(connection_kwargs: dict[str, Any] | None = None) -> ConnectionPool:
-    """An open pool to the app database, sized from settings."""
+def create_pool(
+    connection_kwargs: dict[str, Any] | None = None,
+    configure: Callable[[Connection], None] | None = None,
+) -> ConnectionPool:
+    """An open pool to the app database, sized from settings. configure runs once per new connection."""
     settings = get_settings()
     return ConnectionPool(
         settings.database_url,
         min_size=settings.db_pool_min_size,
         max_size=settings.db_pool_max_size,
         kwargs=connection_kwargs,
+        configure=configure,
         open=True,
     )
 
