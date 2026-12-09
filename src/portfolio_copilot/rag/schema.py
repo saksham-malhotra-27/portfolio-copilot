@@ -24,7 +24,7 @@ def _build_schema_statements(embedding_dimensions: int) -> list[str]:
         source_url          TEXT,
         supersession_status TEXT,
         validity_status     TEXT,
-        superseded_by       TEXT,                       -- circular number, may be outside the corpus
+        superseded_by       TEXT[] NOT NULL DEFAULT '{}', -- circular numbers, may be outside the corpus
         is_current          BOOLEAN NOT NULL DEFAULT true,
         content_hash        TEXT NOT NULL,
         ingested_at         TIMESTAMPTZ NOT NULL DEFAULT now()

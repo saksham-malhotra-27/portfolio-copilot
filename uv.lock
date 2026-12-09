@@ -1155,18 +1155,19 @@ dependencies = [
     { name = "langchain-google-genai" },
     { name = "langgraph" },
     { name = "langgraph-checkpoint-postgres" },
+    { name = "pandas" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "python-dotenv" },
+    { name = "tenacity" },
     { name = "yfinance" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "pandas" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -1179,18 +1180,19 @@ requires-dist = [
     { name = "langchain-google-genai", specifier = ">=4.5.3" },
     { name = "langgraph", specifier = ">=1.2.24" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.2.1" },
+    { name = "pandas", specifier = ">=3.1.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "psycopg-pool", specifier = ">=3.3.3" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "tenacity", specifier = ">=9.1.4" },
     { name = "yfinance", specifier = ">=1.8.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pandas", specifier = ">=3.1.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]

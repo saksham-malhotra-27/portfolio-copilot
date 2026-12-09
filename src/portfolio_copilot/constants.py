@@ -1,5 +1,7 @@
 """Values shared by two or more modules."""
 
+from enum import StrEnum, auto
+
 # Average year length including leap years.
 DAYS_PER_YEAR = 365.25
 
@@ -15,3 +17,15 @@ MESSAGES_KEY = "messages"
 
 # Key of the payload the human node sends with interrupt().
 QUESTION_KEY = "question"
+
+
+class EmbedderType(StrEnum):
+    """Embedding backends that get_embedder can build."""
+
+    GEMINI = auto()
+
+
+class DocumentSourceType(StrEnum):
+    """Circular sources that get_source can build."""
+
+    PARQUET = auto()

@@ -14,12 +14,14 @@ dependencies = [
     "langchain-google-genai>=4.5.3",
     "langgraph>=1.2.24",
     "langgraph-checkpoint-postgres>=3.2.1",
+    "pandas>=3.1.1",
     "psycopg-pool>=3.3.3",
     "psycopg[binary]>=3.3.9",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "python-dotenv>=1.2.4",
+    "tenacity>=9.1.4",
     "yfinance>=1.8.0",
 ]
 
@@ -37,7 +39,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "pandas>=3.1.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

@@ -2,6 +2,7 @@
 
 from enum import StrEnum
 from functools import cache
+from pathlib import Path
 
 from dotenv import load_dotenv
 from pydantic import SecretStr
@@ -33,6 +34,10 @@ class Settings(BaseSettings):
     # Kept together because the chunks.embedding column size must match the model output.
     embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = 768
+    # Texts sent per embedding API call.
+    embedding_batch_size: int = 50
+    # Relative to the directory the app runs from.
+    sebi_corpus_path: Path = Path("sebi_dataset/corpus.parquet")
 
 
 @cache

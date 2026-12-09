@@ -56,6 +56,7 @@ def split_into_sections(text: str) -> list[Section]:
     """Cut cleaned text at numbered clauses; text before the first clause becomes the preamble."""
     matches = list(CLAUSE_START_PATTERN.finditer(text))
     if not matches:
+        # No numbered clauses, so the whole text is one section.
         return (
             [Section(index=0, path="", heading=None, content=text.strip())]
             if text.strip()
