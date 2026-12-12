@@ -6,13 +6,18 @@ import logging
 from collections.abc import Iterable
 from datetime import date
 
-from portfolio_copilot.lifecycle import close_resources
+from portfolio_copilot.data.db import get_pool
+from portfolio_copilot.data.http import get_http_client
 from portfolio_copilot.rag.chunking import (
     clean_text,
     split_into_sections,
     split_section_into_chunks,
 )
-from portfolio_copilot.rag.destinations import ChunkStore, get_chunk_store
+from portfolio_copilot.rag.destinations import (
+    ChunkStore,
+    close_chunk_store,
+    get_chunk_store,
+)
 from portfolio_copilot.rag.embeddings import Embedder, get_embedder
 from portfolio_copilot.rag.models import (
     DocumentRecord,
@@ -178,4 +183,11 @@ def run_ingestion() -> None:
         )
         print(SUMMARY_NOTE.format(**summary.model_dump()))
     finally:
-        close_resources()
+        _close_ingestion_resources()
+
+
+def _close_ingestion_resources() -> None:
+    """Close only what ingestion opens, so this job never loads the agent's checkpointer."""
+    get_pool().close()
+    close_chunk_store()
+    get_http_client().close()

@@ -67,7 +67,7 @@ def _build_schema_statements(embedding_dimensions: int) -> list[str]:
 
 def init_rag_db() -> None:
     """Create the RAG extension, tables and indexes if missing. Safe to call on every startup."""
-    statements = _build_schema_statements(get_settings().embedding_dimensions)
+    statements = _build_schema_statements(get_settings().embedding.dimensions)
     with get_pool().connection() as conn:
         for statement in statements:
             conn.execute(statement)

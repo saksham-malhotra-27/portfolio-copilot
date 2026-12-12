@@ -6,3 +6,5 @@ tests
 # local data and exploration
 scratch/
 sebi_dataset/
+LEARNINGS.md
+CLAUDE.local.md

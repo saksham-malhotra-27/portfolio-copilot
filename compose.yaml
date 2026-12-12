@@ -27,5 +27,21 @@ services:
     stdin_open: true
     tty: true
 
+  # One-off job: docker compose run --rm ingest --limit 5
+  ingest:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/portfolio
+      # Ollama runs on the Windows host, where it can use the GPU.
+      EMBEDDING__OLLAMA__BASE_URL: http://host.docker.internal:11434
+    volumes:
+      # The dataset is excluded from the image, so mount it read only.
+      - ./sebi_dataset:/app/sebi_dataset:ro
+    entrypoint: ["uv", "run", "--no-sync", "ingest-circulars"]
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:

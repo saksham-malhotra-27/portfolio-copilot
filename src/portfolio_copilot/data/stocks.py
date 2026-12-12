@@ -20,7 +20,7 @@ def _fetch_price_history(ticker: str) -> list[PricePoint]:
     history = yf.Ticker(ticker).history(
         period=HISTORY_PERIOD,
         auto_adjust=True,
-        timeout=get_settings().http_timeout_seconds,
+        timeout=get_settings().http.timeout_seconds,
     )
     if history.empty:
         raise ValueError(f"No price data for ticker {ticker}")

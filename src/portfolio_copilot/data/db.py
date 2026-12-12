@@ -44,8 +44,8 @@ def create_pool(
     settings = get_settings()
     return ConnectionPool(
         settings.database_url,
-        min_size=settings.db_pool_min_size,
-        max_size=settings.db_pool_max_size,
+        min_size=settings.db_pool.min_size,
+        max_size=settings.db_pool.max_size,
         kwargs=connection_kwargs,
         configure=configure,
         open=True,
@@ -68,7 +68,7 @@ def init_db() -> None:
 def is_fresh(source: Source, symbol: str, max_age_hours: int | None = None) -> bool:
     """True if this instrument was fetched within max_age_hours (default from settings)."""
     if max_age_hours is None:
-        max_age_hours = get_settings().cache_max_age_hours
+        max_age_hours = get_settings().price_cache.max_age_hours
     with get_pool().connection() as conn:
         row = conn.execute(
             """

@@ -76,11 +76,16 @@ def split_into_sections(text: str) -> list[Section]:
             else len(text)
         )
         path = match.group("path")
-        heading = _extract_heading(text[match.end() : end])
+        clause_body = text[match.end() : end]
+        heading = _extract_heading(clause_body)
         if heading:
             headings_by_path[path] = heading
         else:
             headings_by_path.pop(path, None)
+        # A clause that is only a heading, like a table of contents line, has nothing to search.
+        # Its heading still reaches its children through heading_trail.
+        if heading and _is_heading_only(clause_body):
+            continue
         sections.append(
             Section(
                 index=len(sections),
@@ -109,6 +114,11 @@ def _extract_heading(clause_body: str) -> str | None:
     ):
         return first_line
     return None
+
+
+def _is_heading_only(clause_body: str) -> bool:
+    """True when the clause has no text after its first line."""
+    return "\n" not in clause_body.strip()
 
 
 def _build_heading_trail(

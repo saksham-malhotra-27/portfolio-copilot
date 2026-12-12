@@ -44,11 +44,11 @@ def _parse_args() -> argparse.Namespace:
         "--provider",
         type=LLMProvider,
         choices=list(LLMProvider),
-        default=settings.llm_provider,
+        default=settings.llm.provider,
     )
     parser.add_argument(
         "--model",
-        default=settings.llm_model,
+        default=settings.llm.model,
         help="Defaults to the provider's default model",
     )
     parser.add_argument(

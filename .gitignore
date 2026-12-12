@@ -15,3 +15,7 @@ wheels/
 # local data and exploration
 scratch/
 sebi_dataset/
+
+# private learning notes and local Claude rules
+LEARNINGS.md
+CLAUDE.local.md

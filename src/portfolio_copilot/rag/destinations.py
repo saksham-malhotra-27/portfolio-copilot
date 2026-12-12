@@ -137,7 +137,7 @@ def _register_vector_type(conn: Connection) -> None:
 
 
 @cache
-def _get_rag_pool() -> ConnectionPool:
+def get_rag_pool() -> ConnectionPool:
     """A separate pool, because every connection needs the VECTOR type registered."""
     return create_pool(configure=_register_vector_type)
 
@@ -150,12 +150,12 @@ def get_chunk_store(
         case ChunkStoreType.POSTGRES:
             # The vector extension must exist before a connection can register its type.
             init_rag_db()
-            return PostgresChunkStore(_get_rag_pool())
+            return PostgresChunkStore(get_rag_pool())
         case _:
             raise ValueError(f"Unsupported chunk store type: {store_type}")
 
 
 def close_chunk_store() -> None:
     """Close the RAG pool, only if it was ever opened."""
-    if _get_rag_pool.cache_info().currsize:
-        _get_rag_pool().close()
+    if get_rag_pool.cache_info().currsize:
+        get_rag_pool().close()

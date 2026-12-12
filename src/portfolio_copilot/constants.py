@@ -23,6 +23,7 @@ class EmbedderType(StrEnum):
     """Embedding backends that get_embedder can build."""
 
     GEMINI = auto()
+    OLLAMA = auto()
 
 
 class DocumentSourceType(StrEnum):

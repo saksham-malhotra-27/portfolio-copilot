@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
+from portfolio_copilot.config import SourceSettings
 from portfolio_copilot.constants import DocumentSourceType
 from portfolio_copilot.rag import sources
 from portfolio_copilot.rag.sources import ParquetCircularSource
@@ -62,13 +63,12 @@ def test_missing_superseded_by_becomes_empty_list(corpus_path):
     assert circulars[1].superseded_by_ids == []
 
 
-def test_get_source_builds_parquet_source_from_settings(monkeypatch, corpus_path):
-    settings = sources.get_settings().model_copy(
-        update={"sebi_corpus_path": corpus_path}
+def test_build_source_makes_a_parquet_source_from_its_settings(corpus_path):
+    source_settings = SourceSettings(
+        type=DocumentSourceType.PARQUET, corpus_path=corpus_path
     )
-    monkeypatch.setattr(sources, "get_settings", lambda: settings)
 
-    source = sources.get_source(DocumentSourceType.PARQUET)
+    source = sources.build_source(source_settings)
 
     assert isinstance(source, ParquetCircularSource)
     assert source.path == corpus_path

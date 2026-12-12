@@ -76,7 +76,8 @@ def test_clean_text_of_empty_string_is_empty():
 
 def test_split_into_sections_finds_every_clause_in_order():
     sections = split_into_sections(CIRCULAR)
-    assert [section.path for section in sections] == ["", "1", "2", "2.1", "2.2", "3"]
+    # Clause 2 is only a heading, so it is skipped.
+    assert [section.path for section in sections] == ["", "1", "2.1", "2.2", "3"]
     assert [section.index for section in sections] == list(range(len(sections)))
 
 
@@ -91,7 +92,6 @@ def test_split_into_sections_reads_headings():
     headings = {
         section.path: section.heading for section in split_into_sections(CIRCULAR)
     }
-    assert headings["2"] == "Face value of municipal debt securities"
     assert headings["2.2"] == "Trading lot"
     # Sentences are not headings, even short ones.
     assert headings["1"] is None
@@ -111,6 +111,20 @@ def test_split_into_sections_builds_heading_trail_from_parents():
     assert trails["2.1"] == ("Face value of municipal debt securities",)
     assert trails["2.2"] == ("Face value of municipal debt securities", "Trading lot")
     assert trails["3"] == ()
+
+
+def test_split_into_sections_skips_heading_only_clauses():
+    table_of_contents = "1.1 Applicability 3\n1.2 Definitions 4\n1.1 Applicability\nThese rules apply to all funds."
+    sections = split_into_sections(table_of_contents)
+    assert [section.content for section in sections] == [
+        "1.1 Applicability\nThese rules apply to all funds."
+    ]
+    assert sections[0].index == 0
+
+
+def test_split_into_sections_keeps_short_clauses_that_are_sentences():
+    sections = split_into_sections("3. This circular is effective immediately.")
+    assert [section.path for section in sections] == ["3"]
 
 
 def test_split_into_sections_keeps_roman_items_inside_their_clause():

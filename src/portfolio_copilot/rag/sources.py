@@ -6,7 +6,7 @@ from typing import Protocol
 
 import pandas as pd
 
-from portfolio_copilot.config import get_settings
+from portfolio_copilot.config import SourceSettings, get_settings
 from portfolio_copilot.constants import DocumentSourceType
 from portfolio_copilot.rag.models import RawCircular
 
@@ -42,15 +42,20 @@ class ParquetCircularSource:
             yield RawCircular.model_validate(record)
 
 
-def get_source(
-    source_type: DocumentSourceType = DocumentSourceType.PARQUET,
-) -> DocumentSource:
-    """The circular source for this type, configured from settings."""
-    match source_type:
+def get_source() -> DocumentSource:
+    """The circular source chosen by the source settings."""
+    return build_source(get_settings().source)
+
+
+def build_source(source_settings: SourceSettings) -> DocumentSource:
+    """The circular source for these settings; takes only its own settings group."""
+    match source_settings.type:
         case DocumentSourceType.PARQUET:
-            return ParquetCircularSource(get_settings().sebi_corpus_path)
+            return ParquetCircularSource(source_settings.corpus_path)
         case _:
-            raise ValueError(f"Unsupported document source type: {source_type}")
+            raise ValueError(
+                f"Unsupported document source type: {source_settings.type}"
+            )
 
 
 def _is_mutual_fund_circular(corpus: pd.DataFrame) -> pd.Series:
