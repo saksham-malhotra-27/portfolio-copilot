@@ -13,6 +13,8 @@ from portfolio_copilot.data.db import create_pool
 from portfolio_copilot.rag.models import DocumentRecord, PreparedSection
 from portfolio_copilot.rag.schema import init_rag_db
 
+# Filtered HNSW searches keep scanning until LIMIT rows pass the WHERE.
+ENABLE_ITERATIVE_SCAN_SQL = "SET hnsw.iterative_scan = strict_order"
 SELECT_CONTENT_HASH_SQL = (
     "SELECT content_hash FROM documents WHERE circular_number = %s"
 )
@@ -130,16 +132,17 @@ class PostgresChunkStore:
                 return section_ids
 
 
-def _register_vector_type(conn: Connection) -> None:
-    """Teach a new connection the VECTOR type, then commit so the pool gets it back idle."""
+def _configure_connection(conn: Connection) -> None:
+    """Set up a new connection for vector search, then commit so the pool gets it back idle."""
     register_vector(conn)
+    conn.execute(ENABLE_ITERATIVE_SCAN_SQL)
     conn.commit()
 
 
 @cache
 def get_rag_pool() -> ConnectionPool:
-    """A separate pool, because every connection needs the VECTOR type registered."""
-    return create_pool(configure=_register_vector_type)
+    """A separate pool, because every connection needs vector search setup."""
+    return create_pool(configure=_configure_connection)
 
 
 def get_chunk_store(
