@@ -1,27 +1,247 @@
-# Portfolio Copilot
+<h1 align="center">Portfolio Copilot</h1>
 
-A terminal chat agent, built with LangGraph, for researching Indian mutual funds and stocks. It fetches price history, computes returns and risk (CAGR, volatility, max drawdown, rolling returns), and explains the numbers. It is not financial advice.
+<p align="center">
+  <strong>A LangGraph research agent for Indian mutual funds, stocks and SEBI circulars.</strong>
+</p>
 
-## Run
+<p align="center">
+  <a href="#overview">About</a> •
+  <a href="#key-features">Features</a> •
+  <a href="#tech-stack">Tech Stack</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#getting-started">Getting Started</a> •
+  <a href="#low-level-design">LLD</a>
+</p>
 
-```bash
-# .env: DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio
-#       GOOGLE_API_KEY=... (or ANTHROPIC_API_KEY=...)
-docker compose up -d db
-uv sync
-uv run portfolio-copilot   # --provider anthropic | --model NAME | --thread ID
+---
+
+## Overview
+
+Ask about a fund or stock in your terminal. The agent fetches price history, computes returns and risk with tools, and explains the numbers in plain language. A RAG layer over SEBI circulars is being added so it can answer regulatory questions with citations.
+
+Research only, not financial advice.
+
+---
+
+## Key Features
+
+### The Agent
+- **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
+- **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
+- **Choice of LLM**: Gemini or Claude, selected by a flag or a setting.
+- **Price cache**: served from Postgres, refreshed when stale, with a fallback when an API fails.
+
+### SEBI Circular Search
+- **Clause-aware chunking**: circulars are split by numbered clauses, and each chunk carries its heading trail.
+- **Local embeddings**: Ollama `nomic-embed-text` on the GPU, at no API cost.
+- **Incremental ingestion**: unchanged circulars are skipped by content hash.
+- **Retrieval evaluation**: hit rate and MRR on a golden question set.
+
+---
+
+## Tech Stack
+
+- **Agent**: [LangGraph](https://langchain-ai.github.io/langgraph/), [LangChain](https://www.langchain.com/)
+- **LLMs**: Gemini, Claude
+- **Database**: [PostgreSQL](https://www.postgresql.org/) with [pgvector](https://github.com/pgvector/pgvector), psycopg 3
+- **Embeddings**: [Ollama](https://ollama.com/) (`nomic-embed-text`), Gemini as an alternative
+- **Market data**: [mfapi.in](https://www.mfapi.in/), Yahoo Finance
+- **Tooling**: uv, pydantic-settings, pytest, ruff, Docker Compose
+
+---
+
+## Architecture
+
+### Agent flow
+
+```mermaid
+flowchart LR
+  A[User] --> B[Agent: LLM]
+  B -->|tool calls| C[Tools]
+  C --> D[(Price cache)]
+  C --> B
+  B -->|answer| A
+  B -.-> E[(Checkpoints)]
 ```
 
-Or run everything in Docker with `docker compose run --rm agent`.
+### Ingestion pipeline
 
-Other settings are grouped and optional, set with `__` between names, for example `EMBEDDING__TYPE=gemini` or `LLM__MODEL=...`. See `src/portfolio_copilot/config.py`.
+```mermaid
+flowchart LR
+  A[(SEBI corpus)] --> B[Clean and split into clauses]
+  B --> C[Chunk]
+  C --> D[Embed with Ollama]
+  D --> E[(pgvector)]
+  E --> F[Vector search and eval]
+```
 
-Ingest SEBI circulars for search (needs Ollama running locally): `uv run ingest-circulars --limit 5`.
-Measure search quality on the golden questions: `uv run evaluate-retrieval`.
+## Project Structure
 
-## Test
+```text
+src/portfolio_copilot/
+├── agent/      # graph, tools, LLM factory, checkpointer
+├── analysis/   # returns and risk metrics
+├── data/       # API clients, price cache, Postgres pool
+└── rag/        # sources, chunking, embeddings, store, search, ingest, evaluate
+```
 
-```bash
-uv run pytest -m "not integration"   # unit tests, no network needed
-uv run pytest -m integration         # needs Postgres and internet
+---
+
+## Getting Started
+
+### Prerequisites
+- Python 3.13 and [uv](https://docs.astral.sh/uv/)
+- Docker
+- A Gemini or Anthropic API key
+- [Ollama](https://ollama.com/) with `nomic-embed-text`, for circular search
+
+### Installation
+1. **Set environment variables** in `.env`
+   ```bash
+   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio
+   GOOGLE_API_KEY=...   # or ANTHROPIC_API_KEY=...
+   ```
+
+2. **Start Postgres and install**
+   ```bash
+   docker compose up -d db
+   uv sync
+   ```
+
+3. **Chat**
+   ```bash
+   uv run portfolio-copilot   # --provider anthropic | --model NAME | --thread ID
+   ```
+
+4. **Ingest and evaluate circulars**
+   ```bash
+   uv run ingest-circulars --limit 5
+   uv run evaluate-retrieval
+   ```
+
+5. **Test**
+   ```bash
+   uv run pytest -m "not integration"   # no network needed
+   uv run pytest -m integration         # needs Postgres and internet
+   ```
+
+Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDDING__TYPE=gemini`. See `src/portfolio_copilot/config.py`.
+
+---
+
+## Low Level Design
+
+| Pattern | Where |
+|---|---|
+| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols |
+| Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
+| Registry | `PROVIDERS` in `agent/factory.py` |
+| Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |
+| Composition | `Settings` built from one settings group per component |
+| Lazy singleton | `@cache` on `get_settings`, `get_embedder`, `get_rag_pool` |
+| Decorator | `tenacity` `@retry` on embedding API calls |
+| Read-through cache | `get_cached_prices` |
+
+### Settings
+
+`Settings` subclasses pydantic's `BaseSettings` and is composed of one group per component. Each factory receives only its own group.
+
+```mermaid
+classDiagram
+  direction LR
+  BaseSettings <|-- Settings
+  Settings *-- LLMSettings
+  Settings *-- EmbeddingSettings
+  Settings *-- SourceSettings
+  Settings *-- RagEvalSettings
+  Settings *-- PoolSettings
+  EmbeddingSettings *-- OllamaSettings
+  class Settings {
+    +database_url
+    +google_api_key
+    +anthropic_api_key
+  }
+  class EmbeddingSettings {
+    +type: EmbedderType
+    +model
+    +dimensions
+  }
+  class SourceSettings {
+    +type: DocumentSourceType
+    +corpus_path
+  }
+```
+
+### Ingestion strategies
+
+`build_embedder` and `build_source` pick the implementation from the `type` in settings. `ingest_circulars` only knows the interfaces.
+
+```mermaid
+classDiagram
+  direction TB
+  class ingest_circulars {
+    <<function>>
+  }
+  class DocumentSource {
+    <<interface>>
+    +iter_circulars()
+  }
+  class Embedder {
+    <<interface>>
+    +embed_documents(texts)
+    +embed_query(text)
+  }
+  class ChunkStore {
+    <<interface>>
+    +get_content_hash(circular_number)
+    +save_document(document, sections, embedding_model)
+  }
+  ingest_circulars --> DocumentSource
+  ingest_circulars --> Embedder
+  ingest_circulars --> ChunkStore
+  DocumentSource <|.. ParquetCircularSource
+  Embedder <|.. OllamaEmbedder
+  Embedder <|.. GeminiEmbedder
+  ChunkStore <|.. PostgresChunkStore
+```
+
+### Retrieval strategy
+
+Any search style that matches `Retriever` can be evaluated, so hybrid search can be compared with vector search later.
+
+```mermaid
+classDiagram
+  direction LR
+  class evaluate_questions {
+    <<function>>
+  }
+  class Retriever {
+    <<interface>>
+    +__call__(question, k, current_only)
+  }
+  evaluate_questions --> Retriever
+  Retriever <|.. vector_search
+```
+
+### LLM registry
+
+`create_llm` looks up the provider in `PROVIDERS` instead of branching on it.
+
+```mermaid
+classDiagram
+  direction LR
+  class create_llm {
+    <<function>>
+  }
+  class PROVIDERS {
+    <<registry>>
+    +GOOGLE: ProviderSpec
+    +ANTHROPIC: ProviderSpec
+  }
+  class ProviderSpec {
+    +default_model
+    +api_key_setting
+  }
+  create_llm --> PROVIDERS : looks up provider
+  PROVIDERS o-- ProviderSpec
 ```
