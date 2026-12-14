@@ -33,12 +33,26 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/portfolio
-      # Ollama runs on the Windows host, where it can use the GPU.
+      # Ollama on the host, so it can use the GPU.
       EMBEDDING__OLLAMA__BASE_URL: http://host.docker.internal:11434
     volumes:
-      # The dataset is excluded from the image, so mount it read only.
+      # Not in the image.
       - ./sebi_dataset:/app/sebi_dataset:ro
     entrypoint: ["uv", "run", "--no-sync", "ingest-circulars"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # One-off job: docker compose run --rm evaluate
+  evaluate:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/portfolio
+      EMBEDDING__OLLAMA__BASE_URL: http://host.docker.internal:11434
+    volumes:
+      - ./sebi_dataset:/app/sebi_dataset:ro
+    entrypoint: ["uv", "run", "--no-sync", "evaluate-retrieval"]
     depends_on:
       db:
         condition: service_healthy

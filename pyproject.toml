@@ -29,6 +29,7 @@ dependencies = [
 [project.scripts]
 portfolio-copilot = "portfolio_copilot.main:main"
 ingest-circulars = "portfolio_copilot.rag.ingest:run_ingestion"
+evaluate-retrieval = "portfolio_copilot.rag.evaluate:run_evaluation"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

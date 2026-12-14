@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from portfolio_copilot.constants import DocumentSourceType, EmbedderType
 
-# A nested field is set with this between names, e.g. EMBEDDING__OLLAMA__BASE_URL.
+# Nested env names, e.g. EMBEDDING__OLLAMA__BASE_URL.
 ENV_NESTED_DELIMITER = "__"
 
 load_dotenv()
@@ -22,7 +22,7 @@ class LLMProvider(StrEnum):
 
 
 class LLMSettings(BaseModel):
-    """Which chat model the agent uses. Env: LLM__PROVIDER, LLM__MODEL."""
+    """Chat model for the agent."""
 
     provider: LLMProvider = LLMProvider.GOOGLE
     # None means the provider's default model.
@@ -30,38 +30,39 @@ class LLMSettings(BaseModel):
 
 
 class PoolSettings(BaseModel):
-    """Postgres connection pool size. Env: DB_POOL__MIN_SIZE, DB_POOL__MAX_SIZE."""
+    """Postgres connection pool size."""
 
     min_size: int = 1
     max_size: int = 5
 
 
 class HttpSettings(BaseModel):
-    """Outbound HTTP calls to price APIs. Env: HTTP__TIMEOUT_SECONDS."""
+    """Outbound HTTP calls to price APIs."""
 
     timeout_seconds: float = 15.0
 
 
 class PriceCacheSettings(BaseModel):
-    """How long fetched prices stay fresh. Env: PRICE_CACHE__MAX_AGE_HOURS."""
+    """How long fetched prices stay fresh."""
 
     max_age_hours: int = 12
 
 
 class OllamaSettings(BaseModel):
-    """A local Ollama server. Env: EMBEDDING__OLLAMA__BASE_URL and so on."""
+    """A local Ollama server."""
 
     base_url: str = "http://localhost:11434"
-    # Generous, because the first call also loads the model into memory.
+    # The first call also loads the model.
     timeout_seconds: float = 120.0
 
 
 class EmbeddingSettings(BaseModel):
-    """Which embedder turns text into vectors. Env: EMBEDDING__TYPE, EMBEDDING__MODEL and so on."""
+    """Which embedder turns text into vectors."""
 
     type: EmbedderType = EmbedderType.OLLAMA
-    # None means the embedder's default model. Size must match the chunks.embedding column.
+    # None means the embedder's default model.
     model: str | None = None
+    # Must match the chunks.embedding column.
     dimensions: int = 768
     # Texts sent per embedding API call.
     batch_size: int = 50
@@ -69,15 +70,25 @@ class EmbeddingSettings(BaseModel):
 
 
 class SourceSettings(BaseModel):
-    """Where circulars are read from. Env: SOURCE__TYPE, SOURCE__CORPUS_PATH."""
+    """Where circulars are read from."""
 
     type: DocumentSourceType = DocumentSourceType.PARQUET
     # Relative to the directory the app runs from.
     corpus_path: Path = Path("sebi_dataset/corpus.parquet")
 
 
+class RagEvalSettings(BaseModel):
+    """Retrieval evaluation against the golden questions."""
+
+    golden_path: Path = Path("sebi_dataset/golden_v7.parquet")
+    # Chunks fetched per question before keeping each circular once.
+    chunk_candidates: int = 30
+    # Distinct circulars ranked per question.
+    top_circulars: int = 10
+
+
 class Settings(BaseSettings):
-    """All settings. Credentials and the database URL stay top level because several components share them."""
+    """All settings. Shared credentials stay top level."""
 
     model_config = SettingsConfigDict(
         extra="ignore", env_nested_delimiter=ENV_NESTED_DELIMITER
@@ -93,6 +104,7 @@ class Settings(BaseSettings):
     price_cache: PriceCacheSettings = Field(default_factory=PriceCacheSettings)
     embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     source: SourceSettings = Field(default_factory=SourceSettings)
+    rag_eval: RagEvalSettings = Field(default_factory=RagEvalSettings)
 
 
 @cache

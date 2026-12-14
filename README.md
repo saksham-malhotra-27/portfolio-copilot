@@ -17,6 +17,7 @@ Or run everything in Docker with `docker compose run --rm agent`.
 Other settings are grouped and optional, set with `__` between names, for example `EMBEDDING__TYPE=gemini` or `LLM__MODEL=...`. See `src/portfolio_copilot/config.py`.
 
 Ingest SEBI circulars for search (needs Ollama running locally): `uv run ingest-circulars --limit 5`.
+Measure search quality on the golden questions: `uv run evaluate-retrieval`.
 
 ## Test
 

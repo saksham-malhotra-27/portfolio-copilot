@@ -187,7 +187,7 @@ def run_ingestion() -> None:
 
 
 def _close_ingestion_resources() -> None:
-    """Close only what ingestion opens, so this job never loads the agent's checkpointer."""
+    """Close only what ingestion opens, without loading the agent's checkpointer."""
     get_pool().close()
     close_chunk_store()
     get_http_client().close()

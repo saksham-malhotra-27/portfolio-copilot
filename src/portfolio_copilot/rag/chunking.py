@@ -82,8 +82,7 @@ def split_into_sections(text: str) -> list[Section]:
             headings_by_path[path] = heading
         else:
             headings_by_path.pop(path, None)
-        # A clause that is only a heading, like a table of contents line, has nothing to search.
-        # Its heading still reaches its children through heading_trail.
+        # Nothing to search; its heading still reaches children via heading_trail.
         if heading and _is_heading_only(clause_body):
             continue
         sections.append(

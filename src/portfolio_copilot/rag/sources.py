@@ -43,12 +43,12 @@ class ParquetCircularSource:
 
 
 def get_source() -> DocumentSource:
-    """The circular source chosen by the source settings."""
+    """The circular source chosen in settings."""
     return build_source(get_settings().source)
 
 
 def build_source(source_settings: SourceSettings) -> DocumentSource:
-    """The circular source for these settings; takes only its own settings group."""
+    """Build the circular source these settings choose."""
     match source_settings.type:
         case DocumentSourceType.PARQUET:
             return ParquetCircularSource(source_settings.corpus_path)

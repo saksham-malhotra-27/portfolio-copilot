@@ -11,7 +11,7 @@ from portfolio_copilot.rag.embeddings import get_embedder
 
 DEFAULT_SEARCH_LIMIT = 10
 
-# <=> is cosine distance (smaller is closer), so 1 minus it is cosine similarity.
+# <=> is cosine distance; 1 minus it is similarity.
 VECTOR_SEARCH_SQL = """
     SELECT
         documents.circular_number,
@@ -48,7 +48,7 @@ class SearchResult(BaseModel):
 def vector_search(
     question: str, k: int = DEFAULT_SEARCH_LIMIT, current_only: bool = True
 ) -> list[SearchResult]:
-    """The k chunks closest in meaning to the question, optionally only from current circulars."""
+    """The k chunks closest in meaning to the question."""
     question_vector = Vector(get_embedder().embed_query(question))
     with (
         get_rag_pool().connection() as conn,

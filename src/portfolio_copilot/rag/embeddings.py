@@ -21,7 +21,7 @@ DEFAULT_MODELS = {
 DOCUMENT_TASK_TYPE = "RETRIEVAL_DOCUMENT"
 QUERY_TASK_TYPE = "RETRIEVAL_QUERY"
 
-# nomic-embed-text gets the same tuning from a prefix on the text itself.
+# nomic-embed-text uses text prefixes instead of a task type.
 NOMIC_DOCUMENT_PREFIX = "search_document: "
 NOMIC_QUERY_PREFIX = "search_query: "
 OLLAMA_EMBED_PATH = "/api/embed"
@@ -116,7 +116,7 @@ class OllamaEmbedder:
         self._client = client or get_http_client()
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        """Embed chunks in batches of batch_size, one request per batch."""
+        """Embed chunks, one request per batch."""
         vectors: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
             batch = texts[start : start + self.batch_size]
@@ -144,7 +144,7 @@ class OllamaEmbedder:
 
 
 def _check_dimensions(vectors: list[list[float]], dimensions: int) -> None:
-    """Fail if any vector does not have the size the chunks.embedding column expects."""
+    """Fail if a vector does not fit the chunks.embedding column."""
     for vector in vectors:
         if len(vector) != dimensions:
             raise ValueError(
@@ -155,7 +155,7 @@ def _check_dimensions(vectors: list[list[float]], dimensions: int) -> None:
 
 @cache
 def get_embedder() -> Embedder:
-    """One embedder for the whole app, chosen by the embedding settings on first use."""
+    """One embedder for the whole app, built on first use."""
     settings = get_settings()
     return build_embedder(settings.embedding, settings.google_api_key)
 
@@ -163,7 +163,7 @@ def get_embedder() -> Embedder:
 def build_embedder(
     embedding_settings: EmbeddingSettings, google_api_key: SecretStr | None = None
 ) -> Embedder:
-    """The embedder for these settings; takes only its own settings group and the key it may need."""
+    """Build the embedder these settings choose."""
     model_name = embedding_settings.model or DEFAULT_MODELS[embedding_settings.type]
     match embedding_settings.type:
         case EmbedderType.GEMINI:
