@@ -82,7 +82,8 @@ class RagEvalSettings(BaseModel):
 
     golden_path: Path = Path("sebi_dataset/golden_v7.parquet")
     # Chunks fetched per question before keeping each circular once.
-    chunk_candidates: int = 30
+    # Metrics stop changing at 2000, because a few large circulars fill the nearest chunks.
+    chunk_candidates: int = 2000
     # Distinct circulars ranked per question.
     top_circulars: int = 10
 
