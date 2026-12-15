@@ -77,6 +77,13 @@ class SourceSettings(BaseModel):
     corpus_path: Path = Path("sebi_dataset/corpus.parquet")
 
 
+class RagSearchSettings(BaseModel):
+    """Circular search as the agent uses it."""
+
+    # Passages the agent gets per search.
+    top_k: int = 5
+
+
 class RagEvalSettings(BaseModel):
     """Retrieval evaluation against the golden questions."""
 
@@ -105,6 +112,7 @@ class Settings(BaseSettings):
     price_cache: PriceCacheSettings = Field(default_factory=PriceCacheSettings)
     embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     source: SourceSettings = Field(default_factory=SourceSettings)
+    rag_search: RagSearchSettings = Field(default_factory=RagSearchSettings)
     rag_eval: RagEvalSettings = Field(default_factory=RagEvalSettings)
 
 

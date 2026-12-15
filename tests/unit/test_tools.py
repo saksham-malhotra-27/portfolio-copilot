@@ -1,11 +1,14 @@
 """Unit tests for the agent tools, with fake price data instead of the API and database."""
 
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from portfolio_copilot.agent import tools
+from portfolio_copilot.config import RagSearchSettings
 from portfolio_copilot.data.models import PricePoint, SchemeSearchResult
+from portfolio_copilot.rag.retrieval import SearchResult
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 START = date(2020, 1, 1)
@@ -146,3 +149,76 @@ def test_every_tool_has_a_unique_name_and_description():
     names = [tool_item.name for tool_item in tools.TOOLS]
     assert len(names) == len(set(names))
     assert all(tool_item.description for tool_item in tools.TOOLS)
+
+
+# search_sebi_circulars
+
+
+def _make_search_result(circular_number: str, section_path: str | None) -> SearchResult:
+    return SearchResult(
+        circular_number=circular_number,
+        title="Master Circular for Mutual Funds",
+        issue_date=date(2026, 1, 1),
+        is_current=True,
+        section_path=section_path,
+        heading="Valuation of gold",
+        chunk_content="Physical gold shall be valued at the LBMA price.",
+        score=0.83,
+    )
+
+
+@pytest.fixture
+def fake_circular_search(monkeypatch):
+    """Records each vector_search call and returns the given results."""
+    calls = []
+
+    def install(search_results: list[SearchResult]) -> list[dict]:
+        def fake_vector_search(question, k, current_only):
+            calls.append({"question": question, "k": k, "current_only": current_only})
+            return search_results
+
+        monkeypatch.setattr(tools, "vector_search", fake_vector_search)
+        monkeypatch.setattr(
+            tools,
+            "get_settings",
+            lambda: SimpleNamespace(rag_search=RagSearchSettings(top_k=3)),
+        )
+        return calls
+
+    return install
+
+
+def test_circular_search_returns_citable_passages(fake_circular_search):
+    fake_circular_search([_make_search_result("C1", "10.9.1")])
+
+    (passage,) = tools.search_sebi_circulars.invoke({"question": "value gold"})
+
+    assert passage["circular_number"] == "C1"
+    assert passage["clause"] == "10.9.1"
+    assert passage["text"] == "Physical gold shall be valued at the LBMA price."
+    assert passage["issue_date"] == "2026-01-01"
+    assert passage["is_current"] is True
+
+
+def test_circular_search_uses_top_k_and_current_only_by_default(fake_circular_search):
+    calls = fake_circular_search([])
+
+    tools.search_sebi_circulars.invoke({"question": "value gold"})
+
+    assert calls == [{"question": "value gold", "k": 3, "current_only": True}]
+
+
+def test_circular_search_can_include_superseded_circulars(fake_circular_search):
+    calls = fake_circular_search([])
+
+    tools.search_sebi_circulars.invoke(
+        {"question": "entry load in 2013", "current_only": False}
+    )
+
+    assert calls[0]["current_only"] is False
+
+
+def test_circular_search_with_no_results_is_empty(fake_circular_search):
+    fake_circular_search([])
+
+    assert tools.search_sebi_circulars.invoke({"question": "crypto"}) == []

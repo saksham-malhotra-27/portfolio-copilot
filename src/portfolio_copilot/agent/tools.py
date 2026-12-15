@@ -9,10 +9,12 @@ from pydantic import BaseModel
 
 from portfolio_copilot.analysis.returns import absolute_return, cagr, rolling_returns
 from portfolio_copilot.analysis.risk import annualized_volatility, max_drawdown
+from portfolio_copilot.config import get_settings
 from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_VOLATILITY
 from portfolio_copilot.data.models import PricePoint
 from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
 from portfolio_copilot.data.stocks import get_stock_history
+from portfolio_copilot.rag.retrieval import SearchResult, vector_search
 
 TOOL_SEARCH_LIMIT = 5
 PERCENT = 100
@@ -47,6 +49,34 @@ class RollingReturnsReport(BaseModel):
     median_pct: float
     best_pct: float
     positive_share_pct: float
+
+
+class CircularPassage(BaseModel):
+    """What the LLM gets back from the circular search tool: one passage it can cite."""
+
+    circular_number: str
+    title: str
+    issue_date: date | None
+    # False when a newer circular has replaced this one.
+    is_current: bool
+    # Clause number such as "10.9.1"; empty for the text before the first clause.
+    clause: str | None
+    heading: str | None
+    text: str
+    score: float
+
+
+def _to_passage(search_result: SearchResult) -> CircularPassage:
+    return CircularPassage(
+        circular_number=search_result.circular_number,
+        title=search_result.title,
+        issue_date=search_result.issue_date,
+        is_current=search_result.is_current,
+        clause=search_result.section_path,
+        heading=search_result.heading,
+        text=search_result.chunk_content,
+        score=search_result.score,
+    )
 
 
 def _to_pct(value: float) -> float:
@@ -196,10 +226,39 @@ def stock_rolling_returns(
     return _build_rolling_report(ticker, get_stock_history(ticker), window_years)
 
 
+@tool
+def search_sebi_circulars(
+    question: Annotated[
+        str,
+        "The regulatory question in plain words, e.g. 'how should mutual funds value physical gold?'",
+    ],
+    current_only: Annotated[
+        bool,
+        "Search only circulars in force today. Set false only for questions about past rules, e.g. 'as of 2013'",
+    ] = True,
+) -> list[dict]:
+    """Search SEBI circulars on mutual funds and get the passages most relevant to a question.
+
+    Use it for any question about SEBI rules, circulars or mutual fund regulations,
+    such as valuation, expense limits, investor protection or what an AMC may do.
+    Each passage gives the circular number, its clause, whether the circular is still
+    in force, and the text. Answer only from these passages and cite the circular
+    number and clause. An empty list means nothing relevant was found.
+    """
+    search_results = vector_search(
+        question, k=get_settings().rag_search.top_k, current_only=current_only
+    )
+    return [
+        _to_passage(search_result).model_dump(mode=JSON_DUMP_MODE)
+        for search_result in search_results
+    ]
+
+
 TOOLS = [
     search_mutual_funds,
     mutual_fund_performance,
     stock_performance,
     mutual_fund_rolling_returns,
     stock_rolling_returns,
+    search_sebi_circulars,
 ]

@@ -17,7 +17,7 @@
 
 ## Overview
 
-Ask about a fund or stock in your terminal. The agent fetches price history, computes returns and risk with tools, and explains the numbers in plain language. A RAG layer over SEBI circulars is being added so it can answer regulatory questions with citations.
+Ask about a fund or stock in your terminal. The agent fetches price history, computes returns and risk with tools, and explains the numbers in plain language. It also answers SEBI mutual fund rule questions from the circulars, citing the circular and clause.
 
 Research only, not financial advice.
 
@@ -32,6 +32,7 @@ Research only, not financial advice.
 - **Price cache**: served from Postgres, refreshed when stale, with a fallback when an API fails.
 
 ### SEBI Circular Search
+- **Regulatory answers with citations**: the agent searches the circulars and cites the circular number and clause.
 - **Clause-aware chunking**: circulars are split by numbered clauses, and each chunk carries its heading trail.
 - **Local embeddings**: Ollama `nomic-embed-text` on the GPU, at no API cost.
 - **Incremental ingestion**: unchanged circulars are skipped by content hash.

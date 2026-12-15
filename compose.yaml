@@ -21,6 +21,8 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/portfolio
+      # Circular search embeds each question with Ollama on the host.
+      EMBEDDING__OLLAMA__BASE_URL: http://host.docker.internal:11434
     depends_on:
       db:
         condition: service_healthy
