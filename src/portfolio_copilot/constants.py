@@ -9,6 +9,13 @@ MIN_PRICES_FOR_RETURN = 2
 MIN_PRICES_FOR_VOLATILITY = 3
 
 HUMAN_NODE = "human"
+SUPERVISOR_NODE = "supervisor"
+ANALYSIS_AGENT_NODE = "analysis_agent"
+RULES_AGENT_NODE = "rules_agent"
+GENERAL_AGENT_NODE = "general_agent"
+OUT_OF_SCOPE_NODE = "out_of_scope"
+
+# Nodes inside every agent subgraph.
 AGENT_NODE = "agent"
 TOOLS_NODE = "tools"
 

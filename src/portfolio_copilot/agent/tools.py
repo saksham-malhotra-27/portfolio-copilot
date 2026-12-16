@@ -254,11 +254,16 @@ def search_sebi_circulars(
     ]
 
 
-TOOLS = [
+# Tools for fund and stock numbers.
+MARKET_TOOLS = [
     search_mutual_funds,
     mutual_fund_performance,
     stock_performance,
     mutual_fund_rolling_returns,
     stock_rolling_returns,
-    search_sebi_circulars,
 ]
+
+# Tools for SEBI rules.
+RULES_TOOLS = [search_sebi_circulars]
+
+TOOLS = [*MARKET_TOOLS, *RULES_TOOLS]

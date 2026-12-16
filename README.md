@@ -26,6 +26,7 @@ Research only, not financial advice.
 ## Key Features
 
 ### The Agent
+- **Supervisor routing**: each question goes to the analysis agent, the rules agent, both, or a polite out of scope reply. Routing uses structured output, with a general agent as the fallback.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
 - **Choice of LLM**: Gemini or Claude, selected by a flag or a setting.
@@ -56,14 +57,28 @@ Research only, not financial advice.
 ### Agent flow
 
 ```mermaid
-flowchart LR
-  A[User] --> B[Agent: LLM]
-  B -->|tool calls| C[Tools]
-  C --> D[(Price cache)]
-  C --> B
-  B -->|answer| A
-  B -.-> E[(Checkpoints)]
+flowchart TD
+  Q([User question]) --> S{Supervisor}
+  S -->|analysis or both| A["Analysis agent<br/>fund and stock tools"]
+  S -->|rules| R["Rules agent<br/>SEBI circular search"]
+  S -->|out of scope| O["Fixed reply<br/>no LLM call"]
+  S -->|unreadable route| G["General agent<br/>all tools"]
+  A -->|both| R
+  A --> F([Final answer to the user])
+  R --> F
+  O --> F
+  G --> F
 ```
+
+Inside every agent, a private tool loop:
+
+```mermaid
+flowchart LR
+  I([Conversation]) --> L[LLM] -->|tool calls| T[Tools] --> L
+  L -->|answer| E([Final answer only])
+```
+
+Tool calls stay in the agent's own state. Only the final answer is written to the shared conversation, which Postgres checkpoints after every step.
 
 ### Ingestion pipeline
 
@@ -80,7 +95,7 @@ flowchart LR
 
 ```text
 src/portfolio_copilot/
-├── agent/      # graph, tools, LLM factory, checkpointer
+├── agent/      # supervisor, agent subgraphs, tools, LLM factory, checkpointer
 ├── analysis/   # returns and risk metrics
 ├── data/       # API clients, price cache, Postgres pool
 └── rag/        # sources, chunking, embeddings, store, search, ingest, evaluate
@@ -136,7 +151,7 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDD
 |---|---|
 | Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols |
 | Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
-| Registry | `PROVIDERS` in `agent/factory.py` |
+| Registry | `PROVIDERS` in `agent/factory.py`, `AGENT_SPECS` in `agent/agents.py`, `ROUTE_PLANS` in `agent/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |
 | Composition | `Settings` built from one settings group per component |
 | Lazy singleton | `@cache` on `get_settings`, `get_embedder`, `get_rag_pool` |

@@ -1,28 +1,45 @@
-"""Unit tests for the graph's routing, with a fake LLM and an in-memory checkpointer."""
+"""Unit tests for the supervisor graph, with a fake LLM and an in-memory checkpointer."""
 
 import uuid
+from collections.abc import Iterator
 from datetime import date, timedelta
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
 from portfolio_copilot.agent import tools
-from portfolio_copilot.agent.graph import FIRST_QUESTION, build_graph
+from portfolio_copilot.agent.graph import (
+    FIRST_QUESTION,
+    OUT_OF_SCOPE_REPLY,
+    build_graph,
+    build_next_nodes,
+)
+from portfolio_copilot.agent.supervisor import Route, RouteDecision
 from portfolio_copilot.data.models import PricePoint
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 
 class FakeToolModel(GenericFakeChatModel):
-    """Returns pre-written replies in order. bind_tools is a no-op so the graph can use it."""
+    """Returns pre-written replies and route decisions in order."""
+
+    route_decisions: Iterator[RouteDecision | None]
 
     def bind_tools(self, tools, **kwargs):
         return self
 
+    def with_structured_output(self, schema, **kwargs):
+        return RunnableLambda(lambda _messages: {"parsed": next(self.route_decisions)})
 
-def _fake_llm(*replies: AIMessage) -> FakeToolModel:
-    return FakeToolModel(messages=iter(replies))
+
+def _fake_llm(routes: list[RouteDecision | None], *replies: AIMessage) -> FakeToolModel:
+    return FakeToolModel(messages=iter(replies), route_decisions=iter(routes))
+
+
+def _decision(route: Route) -> RouteDecision:
+    return RouteDecision(route=route, reason="test")
 
 
 def _new_config() -> dict:
@@ -45,85 +62,116 @@ def _growth_series(days: int = 800) -> list[PricePoint]:
     ]
 
 
+def _ask(app, question: str) -> tuple[dict, dict]:
+    """Start a thread, ask one question, and return the result and the config."""
+    config = _new_config()
+    app.invoke({"messages": []}, config)
+    return app.invoke(Command(resume=question), config), config
+
+
 def test_first_turn_asks_the_first_question():
-    app = build_graph(_fake_llm(), InMemorySaver())
+    app = build_graph(_fake_llm([]), InMemorySaver())
     result = app.invoke({"messages": []}, _new_config())
 
     assert result["__interrupt__"][0].value["question"] == FIRST_QUESTION
 
 
-def test_plain_answer_goes_back_to_the_user():
-    app = build_graph(_fake_llm(AIMessage(content="Hello Saksham")), InMemorySaver())
-    config = _new_config()
-
-    app.invoke({"messages": []}, config)
-    result = app.invoke(Command(resume="hi"), config)
-
-    assert result["__interrupt__"][0].value["question"] == "Hello Saksham"
-    messages = app.get_state(config).values["messages"]
-    assert isinstance(messages[0], HumanMessage) and messages[0].content == "hi"
-    assert isinstance(messages[1], AIMessage) and messages[1].content == "Hello Saksham"
-
-
-def test_tool_call_runs_the_tool_then_answers(monkeypatch):
+def test_analysis_route_keeps_tool_messages_out_of_shared_state(monkeypatch):
     monkeypatch.setattr(tools, "get_mf_history", lambda _code: _growth_series())
     llm = _fake_llm(
+        [_decision(Route.ANALYSIS)],
         _tool_call(
             "mutual_fund_performance", {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
         ),
         AIMessage(content="The CAGR is about 10%"),
     )
     app = build_graph(llm, InMemorySaver())
-    config = _new_config()
 
-    app.invoke({"messages": []}, config)
-    result = app.invoke(Command(resume="how did this fund do?"), config)
+    result, config = _ask(app, "how did this fund do?")
 
     assert result["__interrupt__"][0].value["question"] == "The CAGR is about 10%"
-    tool_messages = [
-        message
-        for message in app.get_state(config).values["messages"]
-        if isinstance(message, ToolMessage)
+    state = app.get_state(config).values
+    assert state["route"] == Route.ANALYSIS
+    assert [type(message) for message in state["messages"]] == [
+        HumanMessage,
+        AIMessage,
     ]
-    assert len(tool_messages) == 1
-    assert "cagr_pct" in tool_messages[0].content
+    assert not any(isinstance(message, ToolMessage) for message in state["messages"])
 
 
-def test_tool_error_is_sent_back_to_the_llm(monkeypatch):
-    two_points = _growth_series(days=2)  # too short: the tool raises ValueError
-    monkeypatch.setattr(tools, "get_mf_history", lambda _code: two_points)
+def test_rules_route_answers_with_the_rules_agent():
     llm = _fake_llm(
-        _tool_call(
-            "mutual_fund_performance", {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
-        ),
-        AIMessage(content="Sorry, not enough data for that fund"),
+        [_decision(Route.RULES)], AIMessage(content="No entry load, clause 10.4")
     )
     app = build_graph(llm, InMemorySaver())
-    config = _new_config()
 
-    app.invoke({"messages": []}, config)
-    result = app.invoke(Command(resume="how did this fund do?"), config)
+    result, config = _ask(app, "is there an entry load?")
 
-    tool_message = next(
-        message
-        for message in app.get_state(config).values["messages"]
-        if isinstance(message, ToolMessage)
+    assert result["__interrupt__"][0].value["question"] == "No entry load, clause 10.4"
+    assert app.get_state(config).values["route"] == Route.RULES
+
+
+def test_both_route_runs_analysis_then_rules():
+    llm = _fake_llm(
+        [_decision(Route.BOTH)],
+        AIMessage(content="Expense ratio is 0.6%"),
+        AIMessage(content="That is within the SEBI limit"),
     )
-    assert tool_message.status == "error"
-    assert "Not enough price history" in tool_message.content
+    app = build_graph(llm, InMemorySaver())
+
+    result, config = _ask(app, "is this fund's expense ratio within SEBI limits?")
+
     assert (
-        result["__interrupt__"][0].value["question"]
-        == "Sorry, not enough data for that fund"
+        result["__interrupt__"][0].value["question"] == "That is within the SEBI limit"
     )
+    answers = [message.text for message in app.get_state(config).values["messages"]]
+    assert answers[1:] == ["Expense ratio is 0.6%", "That is within the SEBI limit"]
+    assert app.get_state(config).values["pending_agents"] == []
+
+
+def test_out_of_scope_replies_without_calling_an_agent():
+    # No replies queued, so any agent call would fail.
+    app = build_graph(_fake_llm([_decision(Route.OUT_OF_SCOPE)]), InMemorySaver())
+
+    result, _config = _ask(app, "write me a poem")
+
+    assert result["__interrupt__"][0].value["question"] == OUT_OF_SCOPE_REPLY
+
+
+def test_unreadable_route_falls_back_to_the_general_agent():
+    llm = _fake_llm([None], AIMessage(content="General answer"))
+    app = build_graph(llm, InMemorySaver())
+
+    result, config = _ask(app, "something odd")
+
+    assert result["__interrupt__"][0].value["question"] == "General answer"
+    assert app.get_state(config).values["route"] == "fallback"
 
 
 def test_threads_are_kept_separate():
-    checkpointer = InMemorySaver()
-    app = build_graph(_fake_llm(AIMessage(content="Answer for thread A")), checkpointer)
-    thread_a, thread_b = _new_config(), _new_config()
+    llm = _fake_llm([_decision(Route.RULES)], AIMessage(content="Answer for thread A"))
+    app = build_graph(llm, InMemorySaver())
 
-    app.invoke({"messages": []}, thread_a)
-    app.invoke(Command(resume="question in thread A"), thread_a)
+    _result, thread_a = _ask(app, "question in thread A")
+    thread_b = _new_config()
 
     assert len(app.get_state(thread_a).values["messages"]) == 2
-    assert app.get_state(thread_b).values == {}  # thread B has never run
+    assert app.get_state(thread_b).values == {}
+
+
+def test_next_nodes_follow_the_plans():
+    next_nodes = build_next_nodes([["analysis_agent", "rules_agent"], ["rules_agent"]])
+
+    assert next_nodes == {"analysis_agent": ("rules_agent",), "rules_agent": ("human",)}
+
+
+def test_drawn_graph_has_only_real_handoffs():
+    edges = {
+        (edge.source, edge.target)
+        for edge in build_graph(_fake_llm([]), InMemorySaver()).get_graph().edges
+    }
+
+    assert ("analysis_agent", "rules_agent") in edges
+    assert ("analysis_agent", "human") in edges
+    assert ("rules_agent", "analysis_agent") not in edges
+    assert ("general_agent", "general_agent") not in edges

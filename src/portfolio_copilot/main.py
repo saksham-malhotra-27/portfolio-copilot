@@ -9,9 +9,14 @@ from langgraph.types import Command
 
 from portfolio_copilot.agent.checkpointer import get_checkpointer
 from portfolio_copilot.agent.factory import create_llm
-from portfolio_copilot.agent.graph import build_graph
+from portfolio_copilot.agent.graph import ROUTE_KEY, build_graph
 from portfolio_copilot.config import LLMProvider, get_settings
-from portfolio_copilot.constants import AGENT_NODE, MESSAGES_KEY, QUESTION_KEY
+from portfolio_copilot.constants import (
+    AGENT_NODE,
+    MESSAGES_KEY,
+    QUESTION_KEY,
+    SUPERVISOR_NODE,
+)
 from portfolio_copilot.data.db import init_db
 from portfolio_copilot.lifecycle import close_resources
 
@@ -33,6 +38,7 @@ RECURSION_LIMIT_KEY = "recursion_limit"
 AI_PREFIX = "AI: "
 USER_PROMPT = "\nYou: "
 TOOL_CALL_NOTE = "  [calling {name}]"
+ROUTE_NOTE = "  [route: {route}]"
 THREAD_NOTE = "Thread: {thread_id}\n"
 SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
 
@@ -83,8 +89,13 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
     last_ai_text = ""
     current_message_id = None
 
+    # Subgraphs on, so tool calls inside the agent subgraphs show up too.
     for part in app.stream(
-        graph_input, config, stream_mode=STREAM_MODES, version=STREAM_VERSION
+        graph_input,
+        config,
+        stream_mode=STREAM_MODES,
+        version=STREAM_VERSION,
+        subgraphs=True,
     ):
         if part[PART_TYPE_KEY] == MESSAGES_STREAM:
             message, metadata = part[PART_DATA_KEY]
@@ -99,6 +110,10 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
             last_ai_text += message.text
 
         elif part[PART_TYPE_KEY] == UPDATES_STREAM:
+            supervisor_update = part[PART_DATA_KEY].get(SUPERVISOR_NODE)
+            if supervisor_update:
+                print(ROUTE_NOTE.format(route=supervisor_update[ROUTE_KEY]))
+                continue
             agent_update = part[PART_DATA_KEY].get(AGENT_NODE)
             if not agent_update:
                 continue

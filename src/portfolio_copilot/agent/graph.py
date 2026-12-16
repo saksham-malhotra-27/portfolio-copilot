@@ -1,89 +1,126 @@
-"""The agent graph: a loop of human, agent and tools nodes, saved by the checkpointer."""
+"""The app graph: a supervisor routes each question to specialist agent subgraphs."""
 
-from datetime import date
+from collections.abc import Callable
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.prebuilt import ToolNode
-from langgraph.types import interrupt
+from langgraph.types import Command, interrupt
 
-from portfolio_copilot.agent.tools import TOOLS
+from portfolio_copilot.agent.agents import AGENT_SPECS, build_agent_runner
+from portfolio_copilot.agent.supervisor import (
+    FALLBACK_PLAN,
+    FALLBACK_ROUTE,
+    ROUTE_PLANS,
+    build_router,
+)
 from portfolio_copilot.constants import (
-    AGENT_NODE,
     HUMAN_NODE,
     MESSAGES_KEY,
+    OUT_OF_SCOPE_NODE,
     QUESTION_KEY,
-    TOOLS_NODE,
+    SUPERVISOR_NODE,
 )
 
-SYSTEM_PROMPT = """You are a research assistant for Indian mutual funds, stocks and SEBI mutual fund rules.
-Today's date is {today}.
-
-How you work:
-- Never recommend buying, selling or holding anything. Explain the numbers and the
-  trade offs clearly, and leave the decision to the user.
-- Never calculate returns, risk or any other figure yourself. Always get numbers from
-  the tools and quote them as returned.
-- When the user names a mutual fund, call search_mutual_funds first to get its scheme
-  code. Prefer Direct Growth plans unless asked otherwise, and say which scheme you used.
-- Stocks use Yahoo Finance tickers: NSE stocks end in .NS (e.g. TCS.NS), US tickers
-  have no suffix (e.g. VOO).
-- When comparing investments, use the same period (years) for each so the comparison
-  is fair, and say which period you used.
-- Explain terms like CAGR, volatility, max drawdown and rolling returns in plain
-  language the first time they come up.
-- For any question about SEBI rules, circulars or mutual fund regulations, call
-  search_sebi_circulars first. Never answer regulatory questions from memory.
-- Answer regulatory questions only from the returned passages, and cite the circular
-  number and clause for every rule you state.
-- Prefer circulars in force today. For questions about past rules, search with
-  current_only set to false and say that the rule may since have been replaced.
-- If the passages don't answer the question, say you couldn't find it in the
-  circulars instead of guessing.
-- If a tool returns an error, tell the user briefly what went wrong and what they
-  could try instead.
-- Keep answers short and concrete. Lead with the key numbers, then explain them."""
-
 FIRST_QUESTION = "What would you like to research?"
+
+OUT_OF_SCOPE_REPLY = (
+    "I can help with Indian mutual fund and stock numbers, such as returns, risk and "
+    "rolling returns, and with SEBI mutual fund rules. I don't give buy or sell advice. "
+    "What would you like to look at?"
+)
+
+ROUTE_KEY = "route"
+PENDING_AGENTS_KEY = "pending_agents"
+
+# Every agent order a turn can follow.
+ALL_PLANS = [*ROUTE_PLANS.values(), FALLBACK_PLAN]
+
+
+class CopilotState(MessagesState):
+    """Shared state: the conversation plus this turn's routing."""
+
+    route: str
+    # Agents still to run this turn, in order.
+    pending_agents: list[str]
+
+
+def build_next_nodes(plans: list[list[str]]) -> dict[str, tuple[str, ...]]:
+    """For each worker node, the nodes that can follow it in some plan."""
+    next_nodes: dict[str, set[str]] = {}
+    for plan in plans:
+        for current_node, following_node in zip(plan, [*plan[1:], HUMAN_NODE]):
+            next_nodes.setdefault(current_node, set()).add(following_node)
+    return {node: tuple(sorted(nodes)) for node, nodes in next_nodes.items()}
+
+
+def _go_to_next(pending_agents: list[str], update: dict) -> Command:
+    """Run the next pending agent, or hand back to the user when none are left."""
+    next_node, *remaining_agents = pending_agents or [HUMAN_NODE]
+    return Command(
+        goto=next_node, update={**update, PENDING_AGENTS_KEY: remaining_agents}
+    )
+
+
+def _build_worker_node(
+    run_agent: Callable[[list[AnyMessage]], AIMessage],
+) -> Callable[[CopilotState], Command]:
+    """A node that runs one agent and writes only its final answer to the shared messages."""
+
+    def _run_worker(state: CopilotState) -> Command:
+        answer = run_agent(state[MESSAGES_KEY])
+        return _go_to_next(state.get(PENDING_AGENTS_KEY, []), {MESSAGES_KEY: [answer]})
+
+    return _run_worker
 
 
 def build_graph(
     llm: BaseChatModel, checkpointer: BaseCheckpointSaver
 ) -> CompiledStateGraph:
-    """Compile the agent graph for this model, saving every step with the checkpointer."""
-    llm_with_tools = llm.bind_tools(TOOLS)
+    """Compile the app graph for this model, saving every step with the checkpointer."""
+    decide_route = build_router(llm)
 
-    def _ask_human(state: MessagesState) -> dict:
+    def _ask_human(state: CopilotState) -> dict:
         """Pause and wait for the user, showing the AI's last reply as the prompt."""
         messages = state[MESSAGES_KEY]
         question = messages[-1].text if messages else FIRST_QUESTION
         answer = interrupt({QUESTION_KEY: question})
         return {MESSAGES_KEY: [HumanMessage(content=answer)]}
 
-    def _call_agent(state: MessagesState) -> dict:
-        """Ask the LLM what to do next: answer, or call tools."""
-        system_message = SystemMessage(
-            SYSTEM_PROMPT.format(today=date.today().isoformat())
+    def _supervise(state: CopilotState) -> Command:
+        """Pick the route for the user's question and start its first agent."""
+        decision = decide_route(state[MESSAGES_KEY])
+        if decision is None:
+            return _go_to_next(FALLBACK_PLAN, {ROUTE_KEY: FALLBACK_ROUTE})
+        return _go_to_next(
+            ROUTE_PLANS[decision.route], {ROUTE_KEY: decision.route.value}
         )
-        response = llm_with_tools.invoke([system_message, *state[MESSAGES_KEY]])
-        return {MESSAGES_KEY: [response]}
 
-    def _route_after_agent(state: MessagesState) -> str:
-        """Run tools if the LLM asked for any, otherwise hand back to the user."""
-        return TOOLS_NODE if state[MESSAGES_KEY][-1].tool_calls else HUMAN_NODE
+    def _decline(state: CopilotState) -> Command:
+        """Explain what the assistant covers, without calling the LLM."""
+        return _go_to_next(
+            state.get(PENDING_AGENTS_KEY, []),
+            {MESSAGES_KEY: [AIMessage(content=OUT_OF_SCOPE_REPLY)]},
+        )
 
-    graph = StateGraph(MessagesState)
+    next_nodes = build_next_nodes(ALL_PLANS)
+    first_nodes = tuple(sorted({plan[0] for plan in ALL_PLANS}))
+
+    graph = StateGraph(CopilotState)
     graph.add_node(HUMAN_NODE, _ask_human)
-    graph.add_node(AGENT_NODE, _call_agent)
-    graph.add_node(TOOLS_NODE, ToolNode(TOOLS, handle_tool_errors=True))
-    graph.add_edge(START, HUMAN_NODE)
-    graph.add_edge(HUMAN_NODE, AGENT_NODE)
-    graph.add_conditional_edges(
-        AGENT_NODE, _route_after_agent, [TOOLS_NODE, HUMAN_NODE]
+    graph.add_node(SUPERVISOR_NODE, _supervise, destinations=first_nodes)
+    graph.add_node(
+        OUT_OF_SCOPE_NODE, _decline, destinations=next_nodes[OUT_OF_SCOPE_NODE]
     )
-    graph.add_edge(TOOLS_NODE, AGENT_NODE)
+    for agent_node, spec in AGENT_SPECS.items():
+        graph.add_node(
+            agent_node,
+            _build_worker_node(build_agent_runner(llm, spec)),
+            destinations=next_nodes[agent_node],
+        )
+    graph.add_edge(START, HUMAN_NODE)
+    graph.add_edge(HUMAN_NODE, SUPERVISOR_NODE)
 
     return graph.compile(checkpointer=checkpointer)
