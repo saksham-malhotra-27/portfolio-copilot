@@ -48,6 +48,19 @@ class PriceCacheSettings(BaseModel):
     max_age_hours: int = 12
 
 
+class FundRankingSettings(BaseModel):
+    """Ranking all mutual funds in a category."""
+
+    # Funds fetched per ranking; bigger categories must be narrowed by name.
+    max_candidates: int = 60
+    # Parallel NAV history fetches, kept within the database pool size.
+    fetch_workers: int = 5
+    # Schemes with an older last NAV are treated as closed or merged.
+    max_nav_age_days: int = 30
+    # How late a fund's history may start and still count as covering the period.
+    full_period_tolerance_days: int = 7
+
+
 class OllamaSettings(BaseModel):
     """A local Ollama server."""
 
@@ -110,6 +123,7 @@ class Settings(BaseSettings):
     db_pool: PoolSettings = Field(default_factory=PoolSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     price_cache: PriceCacheSettings = Field(default_factory=PriceCacheSettings)
+    fund_ranking: FundRankingSettings = Field(default_factory=FundRankingSettings)
     embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     source: SourceSettings = Field(default_factory=SourceSettings)
     rag_search: RagSearchSettings = Field(default_factory=RagSearchSettings)

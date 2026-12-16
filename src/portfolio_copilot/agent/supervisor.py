@@ -20,13 +20,18 @@ stocks and SEBI mutual fund rules. Pick the route for the user's last message. U
 earlier messages only to understand follow ups like "what about its rolling returns?".
 
 Routes:
-- analysis: numbers for a fund or stock, such as returns, CAGR, risk, drawdown,
-  rolling returns, or finding a fund's scheme.
+- analysis: numbers for funds or stocks, such as returns, CAGR, risk, drawdown,
+  rolling returns, finding a fund's scheme, ranking the top funds in a category, or
+  comparing funds with stocks. Multi part requests about funds or stocks go here too.
 - rules: SEBI rules, circulars, regulations, limits, loads, categories, disclosures.
 - both: needs a fund or stock's numbers and a rule, such as "is this fund's expense
   ratio within SEBI limits?".
-- out_of_scope: anything else, such as greetings with no question, other topics,
-  or requests to buy or sell."""
+- out_of_scope: only messages with nothing about funds, stocks or SEBI rules, such
+  as greetings, small talk or other topics.
+
+If any part of the message is about funds, stocks or SEBI rules, never pick
+out_of_scope, even if some parts can't be answered or ask what to buy. The agents
+explain what they can't do and never give buy or sell advice."""
 
 PARSED_KEY = "parsed"
 
@@ -57,6 +62,7 @@ ROUTE_PLANS = {
 
 # Used when the model's routing output can't be read.
 FALLBACK_ROUTE = "fallback"
+FALLBACK_REASON = "Routing output could not be read."
 FALLBACK_PLAN = [GENERAL_AGENT_NODE]
 
 

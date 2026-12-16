@@ -27,6 +27,7 @@ Research only, not financial advice.
 
 ### The Agent
 - **Supervisor routing**: each question goes to the analysis agent, the rules agent, both, or a polite out of scope reply. Routing uses structured output, with a general agent as the fallback.
+- **Category rankings**: ranks every Direct Growth fund in a SEBI category (from AMFI's daily NAV file) by CAGR, volatility, max drawdown or return per unit of risk, and lists the funds it skipped.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
 - **Choice of LLM**: Gemini or Claude, selected by a flag or a setting.
@@ -96,8 +97,8 @@ flowchart LR
 ```text
 src/portfolio_copilot/
 ├── agent/      # supervisor, agent subgraphs, tools, LLM factory, checkpointer
-├── analysis/   # returns and risk metrics
-├── data/       # API clients, price cache, Postgres pool
+├── analysis/   # returns, risk, performance reports, rankings
+├── data/       # API clients, AMFI scheme list, price cache, Postgres pool
 └── rag/        # sources, chunking, embeddings, store, search, ingest, evaluate
 ```
 
@@ -149,7 +150,7 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDD
 
 | Pattern | Where |
 |---|---|
-| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols |
+| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `analysis/ranking.py` |
 | Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
 | Registry | `PROVIDERS` in `agent/factory.py`, `AGENT_SPECS` in `agent/agents.py`, `ROUTE_PLANS` in `agent/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |

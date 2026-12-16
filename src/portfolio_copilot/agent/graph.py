@@ -12,6 +12,7 @@ from langgraph.types import Command, interrupt
 from portfolio_copilot.agent.agents import AGENT_SPECS, build_agent_runner
 from portfolio_copilot.agent.supervisor import (
     FALLBACK_PLAN,
+    FALLBACK_REASON,
     FALLBACK_ROUTE,
     ROUTE_PLANS,
     build_router,
@@ -33,6 +34,7 @@ OUT_OF_SCOPE_REPLY = (
 )
 
 ROUTE_KEY = "route"
+ROUTE_REASON_KEY = "route_reason"
 PENDING_AGENTS_KEY = "pending_agents"
 
 # Every agent order a turn can follow.
@@ -43,6 +45,8 @@ class CopilotState(MessagesState):
     """Shared state: the conversation plus this turn's routing."""
 
     route: str
+    # The supervisor's one line reason, kept for debugging and routing evals.
+    route_reason: str
     # Agents still to run this turn, in order.
     pending_agents: list[str]
 
@@ -93,9 +97,13 @@ def build_graph(
         """Pick the route for the user's question and start its first agent."""
         decision = decide_route(state[MESSAGES_KEY])
         if decision is None:
-            return _go_to_next(FALLBACK_PLAN, {ROUTE_KEY: FALLBACK_ROUTE})
+            return _go_to_next(
+                FALLBACK_PLAN,
+                {ROUTE_KEY: FALLBACK_ROUTE, ROUTE_REASON_KEY: FALLBACK_REASON},
+            )
         return _go_to_next(
-            ROUTE_PLANS[decision.route], {ROUTE_KEY: decision.route.value}
+            ROUTE_PLANS[decision.route],
+            {ROUTE_KEY: decision.route.value, ROUTE_REASON_KEY: decision.reason},
         )
 
     def _decline(state: CopilotState) -> Command:

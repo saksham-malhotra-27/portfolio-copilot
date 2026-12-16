@@ -1,42 +1,40 @@
 """Tools the agent can call: thin wrappers over the data and analysis layers."""
 
 from collections.abc import Sequence
-from datetime import date, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from typing import Annotated
 
 from langchain_core.tools import tool
 from pydantic import BaseModel
 
-from portfolio_copilot.analysis.returns import absolute_return, cagr, rolling_returns
-from portfolio_copilot.analysis.risk import annualized_volatility, max_drawdown
+from portfolio_copilot.analysis.performance import (
+    PerformanceReport,
+    build_performance_report,
+    has_full_period,
+    to_pct,
+)
+from portfolio_copilot.analysis.ranking import RankMetric, rank_reports
+from portfolio_copilot.analysis.returns import rolling_returns
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_VOLATILITY
+from portfolio_copilot.data.amfi import (
+    AmfiScheme,
+    find_schemes_in_category,
+    get_active_schemes,
+)
 from portfolio_copilot.data.models import PricePoint
-from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
+from portfolio_copilot.data.mutual_funds import (
+    REFRESH_ERRORS,
+    get_mf_history,
+    search_mf,
+)
 from portfolio_copilot.data.stocks import get_stock_history
 from portfolio_copilot.rag.retrieval import SearchResult, vector_search
 
 TOOL_SEARCH_LIMIT = 5
-PERCENT = 100
-PERCENT_DECIMALS = 2
+TOOL_RANK_LIMIT = 10
+MIN_RANKING_YEARS = 1
 JSON_DUMP_MODE = "json"
-
-
-class PerformanceReport(BaseModel):
-    """What the LLM gets back from a performance tool. Percentages are already x100."""
-
-    symbol: str
-    period_start: date
-    period_end: date
-    start_price: float
-    end_price: float
-    absolute_return_pct: float
-    # None when the period is shorter than a year.
-    cagr_pct: float | None
-    annualized_volatility_pct: float
-    max_drawdown_pct: float
-    drawdown_peak_date: date
-    drawdown_trough_date: date
 
 
 class RollingReturnsReport(BaseModel):
@@ -79,52 +77,6 @@ def _to_passage(search_result: SearchResult) -> CircularPassage:
     )
 
 
-def _to_pct(value: float) -> float:
-    return round(value * PERCENT, PERCENT_DECIMALS)
-
-
-def _slice_last_years(
-    prices: Sequence[PricePoint], years: float | None
-) -> list[PricePoint]:
-    """Keep only the last `years` of history, or everything when years is None."""
-    if not prices:
-        raise ValueError("No price history available")
-    if years is None:
-        return list(prices)
-    cutoff = prices[-1].price_date - timedelta(days=round(years * DAYS_PER_YEAR))
-    return [point for point in prices if point.price_date >= cutoff]
-
-
-def _build_performance_report(
-    symbol: str, prices: Sequence[PricePoint], years: float | None
-) -> dict:
-    window_prices = _slice_last_years(prices, years)
-    if len(window_prices) < MIN_PRICES_FOR_VOLATILITY:
-        raise ValueError(f"Not enough price history for {symbol} in that period")
-
-    try:
-        cagr_pct = _to_pct(cagr(window_prices))
-    except ValueError:
-        # Under a year, annualizing would exaggerate the return.
-        cagr_pct = None
-
-    drawdown = max_drawdown(window_prices)
-    report = PerformanceReport(
-        symbol=symbol,
-        period_start=window_prices[0].price_date,
-        period_end=window_prices[-1].price_date,
-        start_price=window_prices[0].price,
-        end_price=window_prices[-1].price,
-        absolute_return_pct=_to_pct(absolute_return(window_prices)),
-        cagr_pct=cagr_pct,
-        annualized_volatility_pct=_to_pct(annualized_volatility(window_prices)),
-        max_drawdown_pct=_to_pct(drawdown.max_drawdown),
-        drawdown_peak_date=drawdown.peak_date,
-        drawdown_trough_date=drawdown.trough_date,
-    )
-    return report.model_dump(mode=JSON_DUMP_MODE)
-
-
 def _build_rolling_report(
     symbol: str, prices: Sequence[PricePoint], window_years: float
 ) -> dict:
@@ -133,10 +85,10 @@ def _build_rolling_report(
         symbol=symbol,
         window_years=summary.window_years,
         window_count=summary.window_count,
-        worst_pct=_to_pct(summary.min_return),
-        median_pct=_to_pct(summary.median_return),
-        best_pct=_to_pct(summary.max_return),
-        positive_share_pct=_to_pct(summary.positive_share),
+        worst_pct=to_pct(summary.min_return),
+        median_pct=to_pct(summary.median_return),
+        best_pct=to_pct(summary.max_return),
+        positive_share_pct=to_pct(summary.positive_share),
     )
     return report.model_dump(mode=JSON_DUMP_MODE)
 
@@ -153,7 +105,8 @@ def search_mutual_funds(
     Call this first whenever the user names a fund, because the other mutual fund
     tools need a scheme code. Prefer 'Direct' and 'Growth' plans unless the user
     asks for something else. If several schemes match, pick the closest one and
-    tell the user which one you used.
+    tell the user which one you used. If nothing matches, retry with fewer words,
+    since funds are sometimes renamed (e.g. SBI Bluechip is now SBI Large Cap).
     """
     return [result.model_dump() for result in search_mf(query, limit)]
 
@@ -173,7 +126,9 @@ def mutual_fund_performance(
     with dates). All percentages are already multiplied by 100. When comparing funds,
     use the same `years` for each so the periods match.
     """
-    return _build_performance_report(scheme_code, get_mf_history(scheme_code), years)
+    return build_performance_report(
+        scheme_code, get_mf_history(scheme_code), years
+    ).model_dump(mode=JSON_DUMP_MODE)
 
 
 @tool
@@ -192,7 +147,9 @@ def stock_performance(
     Gives absolute return, CAGR (empty if under a year), annualized volatility and
     max drawdown with dates. All percentages are already multiplied by 100.
     """
-    return _build_performance_report(ticker, get_stock_history(ticker), years)
+    return build_performance_report(
+        ticker, get_stock_history(ticker), years
+    ).model_dump(mode=JSON_DUMP_MODE)
 
 
 @tool
@@ -254,9 +211,155 @@ def search_sebi_circulars(
     ]
 
 
+class RankedFund(BaseModel):
+    """One fund in a ranking. Percentages are already x100."""
+
+    rank: int
+    scheme_code: str
+    scheme_name: str
+    # The value the ranking sorted by.
+    score: float
+    cagr_pct: float | None
+    absolute_return_pct: float
+    annualized_volatility_pct: float
+    max_drawdown_pct: float
+
+
+class SkippedFund(BaseModel):
+    """A fund in the category that could not be ranked, and why."""
+
+    scheme_code: str
+    scheme_name: str
+    reason: str
+
+
+class FundRanking(BaseModel):
+    """What the LLM gets back from the ranking tool."""
+
+    category: str
+    metric: RankMetric
+    years: float
+    funds_in_category: int
+    ranked: list[RankedFund]
+    skipped: list[SkippedFund]
+
+
+def _evaluate_fund(scheme: AmfiScheme, years: float) -> PerformanceReport | SkippedFund:
+    """The fund's report over the period, or why it can't be ranked."""
+    tolerance_days = get_settings().fund_ranking.full_period_tolerance_days
+    try:
+        prices = get_mf_history(scheme.scheme_code)
+        if not has_full_period(prices, years, tolerance_days):
+            raise ValueError(f"History is shorter than {years} years")
+        return build_performance_report(scheme.scheme_code, prices, years)
+    except REFRESH_ERRORS as error:
+        return SkippedFund(
+            scheme_code=scheme.scheme_code,
+            scheme_name=scheme.scheme_name,
+            reason=str(error),
+        )
+
+
+def _select_candidates(category: str, name_contains: str | None) -> list[AmfiScheme]:
+    """The category's active Direct Growth schemes, narrowed by name and capped in number."""
+    candidates = find_schemes_in_category(get_active_schemes(), category)
+    if name_contains:
+        wanted = name_contains.lower()
+        candidates = [
+            scheme for scheme in candidates if wanted in scheme.scheme_name.lower()
+        ]
+    if not candidates:
+        raise ValueError(f"No funds in '{category}' match '{name_contains}'")
+
+    max_candidates = get_settings().fund_ranking.max_candidates
+    if len(candidates) > max_candidates:
+        raise ValueError(
+            f"'{category}' has {len(candidates)} funds, more than the {max_candidates} "
+            "that can be ranked at once. Narrow it with name_contains, e.g. 'nifty 50' "
+            "or 'pharma'."
+        )
+    return candidates
+
+
+@tool
+def rank_mutual_funds(
+    category: Annotated[
+        str, "SEBI category, e.g. 'Flexi Cap', 'Small Cap', 'ELSS', 'Liquid'"
+    ],
+    metric: Annotated[
+        RankMetric,
+        "cagr (growth), volatility (lowest first), max_drawdown (smallest fall "
+        "first) or return_to_volatility (growth per unit of risk)",
+    ] = RankMetric.CAGR,
+    years: Annotated[float, "Period in years, at least 1, e.g. 1, 3 or 5"] = 3,
+    name_contains: Annotated[
+        str | None,
+        "Only funds whose name contains this, e.g. 'nifty 50' within Index Funds",
+    ] = None,
+    top_n: Annotated[int, "How many of the best funds to return"] = TOOL_RANK_LIMIT,
+) -> dict:
+    """Rank the Direct Growth mutual funds of one SEBI category by past performance.
+
+    Use it for questions like 'top flexi cap funds' or 'least volatile large cap
+    funds over 5 years'. Funds younger than the period are skipped and listed with
+    the reason, so say how many were skipped. An unknown category raises an error
+    that lists the valid names. This ranks past numbers only: never present it as a
+    recommendation.
+    """
+    if years < MIN_RANKING_YEARS:
+        raise ValueError(f"Rank over at least {MIN_RANKING_YEARS} year")
+    candidates = _select_candidates(category, name_contains)
+    scheme_names = {scheme.scheme_code: scheme.scheme_name for scheme in candidates}
+
+    workers = get_settings().fund_ranking.fetch_workers
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        outcomes = list(
+            executor.map(lambda scheme: _evaluate_fund(scheme, years), candidates)
+        )
+
+    reports = [
+        outcome for outcome in outcomes if isinstance(outcome, PerformanceReport)
+    ]
+    skipped_funds = [
+        outcome for outcome in outcomes if isinstance(outcome, SkippedFund)
+    ]
+    ranked_reports, unscored_reports = rank_reports(reports, metric)
+    skipped_funds += [
+        SkippedFund(
+            scheme_code=report.symbol,
+            scheme_name=scheme_names[report.symbol],
+            reason=f"No {metric} value for this period",
+        )
+        for report in unscored_reports
+    ]
+
+    ranking = FundRanking(
+        category=candidates[0].category,
+        metric=metric,
+        years=years,
+        funds_in_category=len(candidates),
+        ranked=[
+            RankedFund(
+                rank=position,
+                scheme_code=ranked.report.symbol,
+                scheme_name=scheme_names[ranked.report.symbol],
+                score=ranked.score,
+                cagr_pct=ranked.report.cagr_pct,
+                absolute_return_pct=ranked.report.absolute_return_pct,
+                annualized_volatility_pct=ranked.report.annualized_volatility_pct,
+                max_drawdown_pct=ranked.report.max_drawdown_pct,
+            )
+            for position, ranked in enumerate(ranked_reports[:top_n], start=1)
+        ],
+        skipped=skipped_funds,
+    )
+    return ranking.model_dump(mode=JSON_DUMP_MODE)
+
+
 # Tools for fund and stock numbers.
 MARKET_TOOLS = [
     search_mutual_funds,
+    rank_mutual_funds,
     mutual_fund_performance,
     stock_performance,
     mutual_fund_rolling_returns,

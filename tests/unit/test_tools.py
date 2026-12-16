@@ -6,7 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from portfolio_copilot.agent import tools
-from portfolio_copilot.config import RagSearchSettings
+from portfolio_copilot.config import FundRankingSettings, RagSearchSettings
+from portfolio_copilot.data.amfi import AmfiScheme
 from portfolio_copilot.data.models import PricePoint, SchemeSearchResult
 from portfolio_copilot.rag.retrieval import SearchResult
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
@@ -222,3 +223,96 @@ def test_circular_search_with_no_results_is_empty(fake_circular_search):
     fake_circular_search([])
 
     assert tools.search_sebi_circulars.invoke({"question": "crypto"}) == []
+
+
+# rank_mutual_funds
+
+FLEXI_CAP = "Flexi Cap Fund"
+
+
+def _amfi_scheme(code: str, name: str) -> AmfiScheme:
+    return AmfiScheme(
+        scheme_code=code,
+        scheme_name=name,
+        category=FLEXI_CAP,
+        nav_date=date(2026, 12, 16),
+    )
+
+
+@pytest.fixture
+def fake_category(monkeypatch):
+    """A flexi cap category of three funds: fast, slow, and one too young for 3 years."""
+    schemes = [
+        _amfi_scheme("1", "Fast Flexi Cap Fund"),
+        _amfi_scheme("2", "Slow Flexi Cap Fund"),
+        _amfi_scheme("3", "Young Flexi Cap Fund"),
+    ]
+    histories = {
+        "1": _growth_series(years=4, annual_rate=0.20),
+        "2": _growth_series(years=4, annual_rate=0.08),
+        "3": _growth_series(years=1, annual_rate=0.30),
+    }
+    monkeypatch.setattr(tools, "get_active_schemes", lambda: schemes)
+    monkeypatch.setattr(tools, "get_mf_history", lambda code: histories[code])
+    return schemes
+
+
+def test_rank_orders_funds_and_lists_skipped_ones(fake_category):
+    ranking = tools.rank_mutual_funds.invoke({"category": "flexi cap", "years": 3})
+
+    assert [fund["scheme_name"] for fund in ranking["ranked"]] == [
+        "Fast Flexi Cap Fund",
+        "Slow Flexi Cap Fund",
+    ]
+    assert ranking["ranked"][0]["rank"] == 1
+    assert ranking["ranked"][0]["score"] == pytest.approx(20, abs=0.1)
+    assert ranking["funds_in_category"] == 3
+    assert ranking["skipped"] == [
+        {
+            "scheme_code": "3",
+            "scheme_name": "Young Flexi Cap Fund",
+            "reason": "History is shorter than 3.0 years",
+        }
+    ]
+
+
+def test_rank_by_volatility_puts_steadier_fund_first(fake_category, monkeypatch):
+    bumpy = _series([100, 120, 90, 130, 95] * 300)
+    steady = _growth_series(years=4, annual_rate=0.05)
+    histories = {"1": bumpy, "2": steady, "3": steady}
+    monkeypatch.setattr(tools, "get_mf_history", lambda code: histories[code])
+
+    ranking = tools.rank_mutual_funds.invoke(
+        {"category": "flexi cap", "metric": "volatility", "years": 1}
+    )
+
+    assert ranking["ranked"][-1]["scheme_code"] == "1"
+
+
+def test_rank_filters_by_name(fake_category):
+    ranking = tools.rank_mutual_funds.invoke(
+        {"category": "flexi cap", "years": 3, "name_contains": "slow"}
+    )
+
+    assert [fund["scheme_code"] for fund in ranking["ranked"]] == ["2"]
+
+
+def test_rank_top_n_limits_the_list(fake_category):
+    ranking = tools.rank_mutual_funds.invoke(
+        {"category": "flexi cap", "years": 3, "top_n": 1}
+    )
+
+    assert len(ranking["ranked"]) == 1
+
+
+def test_rank_refuses_categories_that_are_too_big(fake_category, monkeypatch):
+    settings = SimpleNamespace(fund_ranking=FundRankingSettings(max_candidates=2))
+    monkeypatch.setattr(tools, "get_settings", lambda: settings)
+
+    with pytest.raises(ValueError, match="Narrow it with name_contains"):
+        tools.rank_mutual_funds.invoke({"category": "flexi cap"})
+
+
+def test_rank_needs_at_least_a_year(fake_category):
+    with pytest.raises(ValueError, match="at least 1 year"):
+        tools.rank_mutual_funds.invoke({"category": "flexi cap", "years": 0.5})

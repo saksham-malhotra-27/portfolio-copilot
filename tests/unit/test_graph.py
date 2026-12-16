@@ -17,7 +17,7 @@ from portfolio_copilot.agent.graph import (
     build_graph,
     build_next_nodes,
 )
-from portfolio_copilot.agent.supervisor import Route, RouteDecision
+from portfolio_copilot.agent.supervisor import FALLBACK_REASON, Route, RouteDecision
 from portfolio_copilot.data.models import PricePoint
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
@@ -39,7 +39,7 @@ def _fake_llm(routes: list[RouteDecision | None], *replies: AIMessage) -> FakeTo
 
 
 def _decision(route: Route) -> RouteDecision:
-    return RouteDecision(route=route, reason="test")
+    return RouteDecision(route=route, reason=f"Looks like a {route} question.")
 
 
 def _new_config() -> dict:
@@ -92,6 +92,7 @@ def test_analysis_route_keeps_tool_messages_out_of_shared_state(monkeypatch):
     assert result["__interrupt__"][0].value["question"] == "The CAGR is about 10%"
     state = app.get_state(config).values
     assert state["route"] == Route.ANALYSIS
+    assert state["route_reason"] == "Looks like a analysis question."
     assert [type(message) for message in state["messages"]] == [
         HumanMessage,
         AIMessage,
@@ -146,6 +147,7 @@ def test_unreadable_route_falls_back_to_the_general_agent():
 
     assert result["__interrupt__"][0].value["question"] == "General answer"
     assert app.get_state(config).values["route"] == "fallback"
+    assert app.get_state(config).values["route_reason"] == FALLBACK_REASON
 
 
 def test_threads_are_kept_separate():

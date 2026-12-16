@@ -9,7 +9,7 @@ from langgraph.types import Command
 
 from portfolio_copilot.agent.checkpointer import get_checkpointer
 from portfolio_copilot.agent.factory import create_llm
-from portfolio_copilot.agent.graph import ROUTE_KEY, build_graph
+from portfolio_copilot.agent.graph import ROUTE_KEY, ROUTE_REASON_KEY, build_graph
 from portfolio_copilot.config import LLMProvider, get_settings
 from portfolio_copilot.constants import (
     AGENT_NODE,
@@ -38,7 +38,7 @@ RECURSION_LIMIT_KEY = "recursion_limit"
 AI_PREFIX = "AI: "
 USER_PROMPT = "\nYou: "
 TOOL_CALL_NOTE = "  [calling {name}]"
-ROUTE_NOTE = "  [route: {route}]"
+ROUTE_NOTE = "  [route: {route}. {reason}]"
 THREAD_NOTE = "Thread: {thread_id}\n"
 SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
 
@@ -112,7 +112,12 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
         elif part[PART_TYPE_KEY] == UPDATES_STREAM:
             supervisor_update = part[PART_DATA_KEY].get(SUPERVISOR_NODE)
             if supervisor_update:
-                print(ROUTE_NOTE.format(route=supervisor_update[ROUTE_KEY]))
+                print(
+                    ROUTE_NOTE.format(
+                        route=supervisor_update[ROUTE_KEY],
+                        reason=supervisor_update[ROUTE_REASON_KEY],
+                    )
+                )
                 continue
             agent_update = part[PART_DATA_KEY].get(AGENT_NODE)
             if not agent_update:

@@ -29,6 +29,8 @@ How you work:
   trade offs clearly, and leave the decision to the user.
 - If a tool returns an error, tell the user briefly what went wrong and what they
   could try instead.
+- Account for everything the user asked about. If you couldn't find or analyse a
+  fund, stock or rule, name it and say why. Never drop it silently.
 - Keep answers short and concrete."""
 
 ANALYSIS_RULES = """
@@ -41,7 +43,10 @@ ANALYSIS_RULES = """
 - When comparing investments, use the same period (years) for each so the comparison
   is fair, and say which period you used.
 - Explain terms like CAGR, volatility, max drawdown and rolling returns in plain
-  language the first time they come up."""
+  language the first time they come up.
+- For "top", "best" or "least risky" funds in a category, call rank_mutual_funds
+  instead of picking well known names. Say which metric and period the ranking used,
+  how many funds were skipped, and that past performance doesn't predict returns."""
 
 REGULATION_RULES = """
 - For any question about SEBI rules, circulars or mutual fund regulations, call
