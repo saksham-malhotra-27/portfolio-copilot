@@ -3,13 +3,14 @@
 import uuid
 
 import pytest
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langgraph.types import Command
 
-from portfolio_copilot.agent.checkpointer import get_checkpointer
-from portfolio_copilot.agent.graph import build_graph
-from portfolio_copilot.data.db import get_pool
+from portfolio_copilot.agents.graph import build_graph
+from portfolio_copilot.agents.supervisor import Route, RouteDecision
+from portfolio_copilot.repositories.checkpoints import get_checkpointer
+from portfolio_copilot.repositories.pool import get_pool
+from tests.fakes import FakeToolModel
 
 pytestmark = pytest.mark.integration
 
@@ -19,11 +20,6 @@ LANGGRAPH_TABLES = {
     "checkpoint_writes",
     "checkpoint_migrations",
 }
-
-
-class FakeToolModel(GenericFakeChatModel):
-    def bind_tools(self, tools, **kwargs):
-        return self
 
 
 def test_setup_creates_langgraph_tables():
@@ -39,7 +35,12 @@ def test_conversation_survives_restart():
     config = {"configurable": {"thread_id": f"test-{uuid.uuid4()}"}}
 
     first_run = build_graph(
-        FakeToolModel(messages=iter([AIMessage(content="first answer")])),
+        FakeToolModel(
+            messages=iter([AIMessage(content="first answer")]),
+            route_decisions=iter(
+                [RouteDecision(route=Route.ANALYSIS, reason="Asks about a fund.")]
+            ),
+        ),
         get_checkpointer(),
     )
     first_run.invoke({"messages": []}, config)

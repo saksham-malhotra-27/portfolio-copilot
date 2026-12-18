@@ -1,15 +1,16 @@
-"""Unit tests for the agent tools, with fake price data instead of the API and database."""
+"""Unit tests for the agent tools and the fund ranking service, with fake price data instead of the API and database."""
 
 from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from portfolio_copilot.agent import tools
 from portfolio_copilot.config import FundRankingSettings, RagSearchSettings
-from portfolio_copilot.data.amfi import AmfiScheme
-from portfolio_copilot.data.models import PricePoint, SchemeSearchResult
-from portfolio_copilot.rag.retrieval import SearchResult
+from portfolio_copilot.models.circulars import SearchResult
+from portfolio_copilot.models.funds import AmfiScheme, SchemeSearchResult
+from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.services import fund_ranking
+from portfolio_copilot.tools import market, rules, toolsets
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 START = date(2020, 1, 1)
@@ -42,7 +43,7 @@ def fake_mf_history(monkeypatch):
     """Call it with a list of prices, and the tools will see those prices for any scheme code."""
 
     def install(prices: list[PricePoint]) -> None:
-        monkeypatch.setattr(tools, "get_mf_history", lambda _scheme_code: prices)
+        monkeypatch.setattr(market, "get_mf_history", lambda _scheme_code: prices)
 
     return install
 
@@ -50,14 +51,14 @@ def fake_mf_history(monkeypatch):
 @pytest.fixture
 def fake_stock_history(monkeypatch):
     def install(prices: list[PricePoint]) -> None:
-        monkeypatch.setattr(tools, "get_stock_history", lambda _ticker: prices)
+        monkeypatch.setattr(market, "get_stock_history", lambda _ticker: prices)
 
     return install
 
 
 def test_performance_report_for_steady_growth(fake_mf_history):
     fake_mf_history(_growth_series(years=2))
-    report = tools.mutual_fund_performance.invoke(
+    report = market.mutual_fund_performance.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
     )
 
@@ -71,7 +72,7 @@ def test_performance_report_for_steady_growth(fake_mf_history):
 
 def test_years_limits_the_period(fake_mf_history):
     fake_mf_history(_growth_series(years=6))
-    report = tools.mutual_fund_performance.invoke(
+    report = market.mutual_fund_performance.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "years": 1}
     )
 
@@ -85,7 +86,7 @@ def test_years_limits_the_period(fake_mf_history):
 
 def test_short_period_has_no_cagr(fake_mf_history):
     fake_mf_history(_growth_series(years=2))
-    report = tools.mutual_fund_performance.invoke(
+    report = market.mutual_fund_performance.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "years": 0.5}
     )
 
@@ -95,7 +96,7 @@ def test_short_period_has_no_cagr(fake_mf_history):
 
 def test_drawdown_is_reported_with_dates(fake_mf_history):
     fake_mf_history(_series([100, 120, 90, 130]))
-    report = tools.mutual_fund_performance.invoke(
+    report = market.mutual_fund_performance.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
     )
 
@@ -107,21 +108,21 @@ def test_drawdown_is_reported_with_dates(fake_mf_history):
 def test_not_enough_history_raises(fake_mf_history):
     fake_mf_history(_series([100, 110]))
     with pytest.raises(ValueError):
-        tools.mutual_fund_performance.invoke(
+        market.mutual_fund_performance.invoke(
             {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
         )
 
 
 def test_stock_performance_uses_ticker(fake_stock_history):
     fake_stock_history(_growth_series(years=2))
-    report = tools.stock_performance.invoke({"ticker": "TCS.NS", "years": 1})
+    report = market.stock_performance.invoke({"ticker": "TCS.NS", "years": 1})
     assert report["symbol"] == "TCS.NS"
     assert report["cagr_pct"] == pytest.approx(10.0, abs=0.01)
 
 
 def test_rolling_returns_report(fake_mf_history):
     fake_mf_history(_growth_series(years=3))
-    report = tools.mutual_fund_rolling_returns.invoke(
+    report = market.mutual_fund_rolling_returns.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "window_years": 1}
     )
 
@@ -138,18 +139,18 @@ def test_search_returns_plain_dicts(monkeypatch):
             {"schemeCode": 122639, "schemeName": "Parag Parikh Flexi Cap"}
         )
     ]
-    monkeypatch.setattr(tools, "search_mf", lambda _query, _limit: fake_results)
+    monkeypatch.setattr(market, "search_schemes", lambda _query, _limit: fake_results)
 
-    results = tools.search_mutual_funds.invoke({"query": "parag parikh"})
+    results = market.search_mutual_funds.invoke({"query": "parag parikh"})
     assert results == [
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "name": "Parag Parikh Flexi Cap"}
     ]
 
 
 def test_every_tool_has_a_unique_name_and_description():
-    names = [tool_item.name for tool_item in tools.TOOLS]
+    names = [tool_item.name for tool_item in toolsets.TOOLS]
     assert len(names) == len(set(names))
-    assert all(tool_item.description for tool_item in tools.TOOLS)
+    assert all(tool_item.description for tool_item in toolsets.TOOLS)
 
 
 # search_sebi_circulars
@@ -178,9 +179,9 @@ def fake_circular_search(monkeypatch):
             calls.append({"question": question, "k": k, "current_only": current_only})
             return search_results
 
-        monkeypatch.setattr(tools, "vector_search", fake_vector_search)
+        monkeypatch.setattr(rules, "vector_search", fake_vector_search)
         monkeypatch.setattr(
-            tools,
+            rules,
             "get_settings",
             lambda: SimpleNamespace(rag_search=RagSearchSettings(top_k=3)),
         )
@@ -192,7 +193,7 @@ def fake_circular_search(monkeypatch):
 def test_circular_search_returns_citable_passages(fake_circular_search):
     fake_circular_search([_make_search_result("C1", "10.9.1")])
 
-    (passage,) = tools.search_sebi_circulars.invoke({"question": "value gold"})
+    (passage,) = rules.search_sebi_circulars.invoke({"question": "value gold"})
 
     assert passage["circular_number"] == "C1"
     assert passage["clause"] == "10.9.1"
@@ -204,7 +205,7 @@ def test_circular_search_returns_citable_passages(fake_circular_search):
 def test_circular_search_uses_top_k_and_current_only_by_default(fake_circular_search):
     calls = fake_circular_search([])
 
-    tools.search_sebi_circulars.invoke({"question": "value gold"})
+    rules.search_sebi_circulars.invoke({"question": "value gold"})
 
     assert calls == [{"question": "value gold", "k": 3, "current_only": True}]
 
@@ -212,7 +213,7 @@ def test_circular_search_uses_top_k_and_current_only_by_default(fake_circular_se
 def test_circular_search_can_include_superseded_circulars(fake_circular_search):
     calls = fake_circular_search([])
 
-    tools.search_sebi_circulars.invoke(
+    rules.search_sebi_circulars.invoke(
         {"question": "entry load in 2013", "current_only": False}
     )
 
@@ -222,7 +223,7 @@ def test_circular_search_can_include_superseded_circulars(fake_circular_search):
 def test_circular_search_with_no_results_is_empty(fake_circular_search):
     fake_circular_search([])
 
-    assert tools.search_sebi_circulars.invoke({"question": "crypto"}) == []
+    assert rules.search_sebi_circulars.invoke({"question": "crypto"}) == []
 
 
 # rank_mutual_funds
@@ -252,13 +253,13 @@ def fake_category(monkeypatch):
         "2": _growth_series(years=4, annual_rate=0.08),
         "3": _growth_series(years=1, annual_rate=0.30),
     }
-    monkeypatch.setattr(tools, "get_active_schemes", lambda: schemes)
-    monkeypatch.setattr(tools, "get_mf_history", lambda code: histories[code])
+    monkeypatch.setattr(fund_ranking, "get_active_schemes", lambda: schemes)
+    monkeypatch.setattr(fund_ranking, "get_mf_history", lambda code: histories[code])
     return schemes
 
 
 def test_rank_orders_funds_and_lists_skipped_ones(fake_category):
-    ranking = tools.rank_mutual_funds.invoke({"category": "flexi cap", "years": 3})
+    ranking = market.rank_mutual_funds.invoke({"category": "flexi cap", "years": 3})
 
     assert [fund["scheme_name"] for fund in ranking["ranked"]] == [
         "Fast Flexi Cap Fund",
@@ -280,9 +281,9 @@ def test_rank_by_volatility_puts_steadier_fund_first(fake_category, monkeypatch)
     bumpy = _series([100, 120, 90, 130, 95] * 300)
     steady = _growth_series(years=4, annual_rate=0.05)
     histories = {"1": bumpy, "2": steady, "3": steady}
-    monkeypatch.setattr(tools, "get_mf_history", lambda code: histories[code])
+    monkeypatch.setattr(fund_ranking, "get_mf_history", lambda code: histories[code])
 
-    ranking = tools.rank_mutual_funds.invoke(
+    ranking = market.rank_mutual_funds.invoke(
         {"category": "flexi cap", "metric": "volatility", "years": 1}
     )
 
@@ -290,7 +291,7 @@ def test_rank_by_volatility_puts_steadier_fund_first(fake_category, monkeypatch)
 
 
 def test_rank_filters_by_name(fake_category):
-    ranking = tools.rank_mutual_funds.invoke(
+    ranking = market.rank_mutual_funds.invoke(
         {"category": "flexi cap", "years": 3, "name_contains": "slow"}
     )
 
@@ -298,7 +299,7 @@ def test_rank_filters_by_name(fake_category):
 
 
 def test_rank_top_n_limits_the_list(fake_category):
-    ranking = tools.rank_mutual_funds.invoke(
+    ranking = market.rank_mutual_funds.invoke(
         {"category": "flexi cap", "years": 3, "top_n": 1}
     )
 
@@ -307,12 +308,12 @@ def test_rank_top_n_limits_the_list(fake_category):
 
 def test_rank_refuses_categories_that_are_too_big(fake_category, monkeypatch):
     settings = SimpleNamespace(fund_ranking=FundRankingSettings(max_candidates=2))
-    monkeypatch.setattr(tools, "get_settings", lambda: settings)
+    monkeypatch.setattr(fund_ranking, "get_settings", lambda: settings)
 
     with pytest.raises(ValueError, match="Narrow it with name_contains"):
-        tools.rank_mutual_funds.invoke({"category": "flexi cap"})
+        market.rank_mutual_funds.invoke({"category": "flexi cap"})
 
 
 def test_rank_needs_at_least_a_year(fake_category):
     with pytest.raises(ValueError, match="at least 1 year"):
-        tools.rank_mutual_funds.invoke({"category": "flexi cap", "years": 0.5})
+        market.rank_mutual_funds.invoke({"category": "flexi cap", "years": 0.5})

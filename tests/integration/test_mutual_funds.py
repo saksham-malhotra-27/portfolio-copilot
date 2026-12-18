@@ -3,22 +3,24 @@
 import httpx
 import pytest
 
-from portfolio_copilot.data import cache, mutual_funds
-from portfolio_copilot.data.mutual_funds import get_mf_history, search_mf
+from portfolio_copilot.clients import mfapi
+from portfolio_copilot.clients.mfapi import search_schemes
+from portfolio_copilot.services import prices as price_service
+from portfolio_copilot.services.prices import get_mf_history
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 pytestmark = pytest.mark.integration
 
 
 def test_search_finds_scheme():
-    results = search_mf("parag parikh flexi cap direct growth")
+    results = search_schemes("parag parikh flexi cap direct growth")
     assert any(
         result.scheme_code == PARAG_PARIKH_FLEXI_CAP_DIRECT for result in results
     )
 
 
 def test_search_respects_limit():
-    assert len(search_mf("hdfc", limit=3)) <= 3
+    assert len(search_schemes("hdfc", limit=3)) <= 3
 
 
 def test_history_is_sorted_and_positive():
@@ -41,7 +43,7 @@ def test_fresh_cache_skips_api(monkeypatch):
     def fail(_):
         raise AssertionError("API should not be called when the cache is fresh")
 
-    monkeypatch.setattr(mutual_funds, "_fetch_nav_history", fail)
+    monkeypatch.setattr(mfapi, "fetch_nav_history", fail)
     assert get_mf_history(PARAG_PARIKH_FLEXI_CAP_DIRECT)
 
 
@@ -52,8 +54,8 @@ def test_stale_cache_used_when_api_down(monkeypatch):
         raise httpx.ConnectError("API down")
 
     # Pretend the cache is stale.
-    monkeypatch.setattr(cache, "is_fresh", lambda *_: False)
-    monkeypatch.setattr(mutual_funds, "_fetch_nav_history", api_down)
+    monkeypatch.setattr(price_service, "is_fresh", lambda *_: False)
+    monkeypatch.setattr(mfapi, "fetch_nav_history", api_down)
     assert get_mf_history(PARAG_PARIKH_FLEXI_CAP_DIRECT) == cached
 
 

@@ -5,10 +5,10 @@ from datetime import date
 import pandas as pd
 import pytest
 
+from portfolio_copilot.clients import circular_sources
+from portfolio_copilot.clients.circular_sources import ParquetCircularSource
 from portfolio_copilot.config import SourceSettings
 from portfolio_copilot.constants import DocumentSourceType
-from portfolio_copilot.rag import sources
-from portfolio_copilot.rag.sources import ParquetCircularSource
 
 NEWER_CIRCULAR = "SEBI/HO/IMD/2026/1"
 
@@ -68,7 +68,7 @@ def test_build_source_makes_a_parquet_source_from_its_settings(corpus_path):
         type=DocumentSourceType.PARQUET, corpus_path=corpus_path
     )
 
-    source = sources.build_source(source_settings)
+    source = circular_sources.build_source(source_settings)
 
     assert isinstance(source, ParquetCircularSource)
     assert source.path == corpus_path

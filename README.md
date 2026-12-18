@@ -96,11 +96,19 @@ flowchart LR
 
 ```text
 src/portfolio_copilot/
-├── agent/      # supervisor, agent subgraphs, tools, LLM factory, checkpointer
-├── analysis/   # returns, risk, performance reports, rankings
-├── data/       # API clients, AMFI scheme list, price cache, Postgres pool
-└── rag/        # sources, chunking, embeddings, store, search, ingest, evaluate
+├── models/        # pydantic models: prices, funds, tool reports, circulars, eval results
+├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, circular dataset
+├── repositories/  # Postgres: pools, price cache, circular store, checkpointer
+├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion
+├── tools/         # LangChain tools the agents call, thin wrappers over services
+├── agents/        # prompts, supervisor, agent subgraphs, app graph
+├── jobs/          # one off commands: ingest circulars, evaluate retrieval
+├── cli/           # terminal chat
+├── config.py      # settings grouped by component
+└── constants.py   # values shared across layers
 ```
+
+Each layer only imports from the layers listed above it, so tools call services, and services call clients and repositories.
 
 ---
 
@@ -150,12 +158,12 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDD
 
 | Pattern | Where |
 |---|---|
-| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `analysis/ranking.py` |
+| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `services/ranking.py` |
 | Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
-| Registry | `PROVIDERS` in `agent/factory.py`, `AGENT_SPECS` in `agent/agents.py`, `ROUTE_PLANS` in `agent/supervisor.py` |
+| Registry | `PROVIDERS` in `clients/llm.py`, `AGENT_SPECS` in `agents/workers.py`, `ROUTE_PLANS` in `agents/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |
 | Composition | `Settings` built from one settings group per component |
-| Lazy singleton | `@cache` on `get_settings`, `get_embedder`, `get_rag_pool` |
+| Lazy singleton | `@cache` on `get_settings`, `get_embedder`, `get_circular_pool` |
 | Decorator | `tenacity` `@retry` on embedding API calls |
 | Read-through cache | `get_cached_prices` |
 

@@ -2,8 +2,9 @@
 
 import pytest
 
-from portfolio_copilot.data import cache, stocks
-from portfolio_copilot.data.stocks import get_stock_history
+from portfolio_copilot.clients import yahoo
+from portfolio_copilot.services import prices as price_service
+from portfolio_copilot.services.prices import get_stock_history
 
 pytestmark = pytest.mark.integration
 
@@ -28,7 +29,7 @@ def test_fresh_cache_skips_api(monkeypatch):
     def fail(_):
         raise AssertionError("API should not be called when the cache is fresh")
 
-    monkeypatch.setattr(stocks, "_fetch_price_history", fail)
+    monkeypatch.setattr(yahoo, "fetch_price_history", fail)
     assert get_stock_history(TCS)
 
 
@@ -38,8 +39,8 @@ def test_stale_cache_used_when_api_down(monkeypatch):
     def api_down(_):
         raise ConnectionError("Yahoo down")
 
-    monkeypatch.setattr(cache, "is_fresh", lambda *_: False)
-    monkeypatch.setattr(stocks, "_fetch_price_history", api_down)
+    monkeypatch.setattr(price_service, "is_fresh", lambda *_: False)
+    monkeypatch.setattr(yahoo, "fetch_price_history", api_down)
     assert get_stock_history(TCS) == cached
 
 

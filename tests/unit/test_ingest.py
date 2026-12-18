@@ -4,14 +4,14 @@ from datetime import date
 
 import pytest
 
-from portfolio_copilot.rag.ingest import (
+from portfolio_copilot.models.circulars import RawCircular
+from portfolio_copilot.services.ingestion import (
     compute_content_hash,
     compute_is_current,
     find_newest_master_circular_number,
     ingest_circulars,
     make_title,
 )
-from portfolio_copilot.rag.models import RawCircular
 
 DIMENSIONS = 3
 MASTER_SUBJECT = "Master Circular for Mutual Funds"

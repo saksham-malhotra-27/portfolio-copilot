@@ -6,24 +6,20 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableLambda
 
-from portfolio_copilot.agent import tools
-from portfolio_copilot.agent.agents import (
+from portfolio_copilot.agents.prompts import HANDOFF_PROMPT
+from portfolio_copilot.agents.supervisor import ROUTE_PLANS, Route, build_router
+from portfolio_copilot.agents.workers import (
     AGENT_SPECS,
-    HANDOFF_PROMPT,
     build_agent_input,
     build_agent_subgraph,
     select_conversation,
 )
-from portfolio_copilot.agent.supervisor import ROUTE_PLANS, Route, build_router
-from portfolio_copilot.agent.tools import MARKET_TOOLS, RULES_TOOLS, TOOLS
 from portfolio_copilot.constants import ANALYSIS_AGENT_NODE, RULES_AGENT_NODE
-from portfolio_copilot.data.models import PricePoint
+from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.tools import market
+from portfolio_copilot.tools.toolsets import MARKET_TOOLS, RULES_TOOLS, TOOLS
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
-
-
-class FakeToolModel(GenericFakeChatModel):
-    def bind_tools(self, tools, **kwargs):
-        return self
+from tests.fakes import FakeToolModel
 
 
 class FakeRouterModel(GenericFakeChatModel):
@@ -79,7 +75,7 @@ def test_tool_error_is_sent_back_to_the_llm(monkeypatch):
         PricePoint(price_date=date(2020, 1, 1) + timedelta(days=day), price=100)
         for day in range(2)
     ]
-    monkeypatch.setattr(tools, "get_mf_history", lambda _code: two_points)
+    monkeypatch.setattr(market, "get_mf_history", lambda _code: two_points)
     llm = FakeToolModel(
         messages=iter([_tool_call_message(), AIMessage(content="Not enough data")])
     )

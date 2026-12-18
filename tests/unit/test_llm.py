@@ -2,8 +2,8 @@
 
 import pytest
 
-from portfolio_copilot.agent import factory as llm_factory
-from portfolio_copilot.agent.factory import PROVIDERS, create_llm
+from portfolio_copilot.clients import llm as llm_factory
+from portfolio_copilot.clients.llm import PROVIDERS, create_llm
 from portfolio_copilot.config import LLMProvider, Settings
 
 

@@ -2,13 +2,13 @@ from datetime import date, timedelta
 
 import pytest
 
-from portfolio_copilot.analysis.returns import (
+from portfolio_copilot.models.prices import Cashflow, PricePoint
+from portfolio_copilot.services.returns import (
     absolute_return,
     cagr,
     rolling_returns,
     xirr,
 )
-from portfolio_copilot.data.models import Cashflow, PricePoint
 
 
 def _point(day: date, price: float) -> PricePoint:

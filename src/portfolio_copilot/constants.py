@@ -25,6 +25,9 @@ MESSAGES_KEY = "messages"
 # Key of the payload the human node sends with interrupt().
 QUESTION_KEY = "question"
 
+# Pydantic dump mode that turns dates and enums into JSON safe values.
+JSON_DUMP_MODE = "json"
+
 
 class EmbedderType(StrEnum):
     """Embedding backends that get_embedder can build."""

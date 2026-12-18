@@ -6,15 +6,15 @@ import httpx
 import pytest
 from tenacity import wait_none
 
-from portfolio_copilot.config import EmbeddingSettings
-from portfolio_copilot.constants import EmbedderType
-from portfolio_copilot.rag import embeddings
-from portfolio_copilot.rag.embeddings import (
+from portfolio_copilot.clients import embeddings
+from portfolio_copilot.clients.embeddings import (
     NOMIC_DOCUMENT_PREFIX,
     NOMIC_QUERY_PREFIX,
     GeminiEmbedder,
     OllamaEmbedder,
 )
+from portfolio_copilot.config import EmbeddingSettings
+from portfolio_copilot.constants import EmbedderType
 
 DIMENSIONS = 4
 BATCH_SIZE = 2

@@ -1,37 +1,19 @@
 """Unit tests for the supervisor graph, with a fake LLM and an in-memory checkpointer."""
 
 import uuid
-from collections.abc import Iterator
 from datetime import date, timedelta
 
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from portfolio_copilot.agent import tools
-from portfolio_copilot.agent.graph import (
-    FIRST_QUESTION,
-    OUT_OF_SCOPE_REPLY,
-    build_graph,
-    build_next_nodes,
-)
-from portfolio_copilot.agent.supervisor import FALLBACK_REASON, Route, RouteDecision
-from portfolio_copilot.data.models import PricePoint
+from portfolio_copilot.agents.graph import build_graph, build_next_nodes
+from portfolio_copilot.agents.prompts import FIRST_QUESTION, OUT_OF_SCOPE_REPLY
+from portfolio_copilot.agents.supervisor import FALLBACK_REASON, Route, RouteDecision
+from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.tools import market
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
-
-
-class FakeToolModel(GenericFakeChatModel):
-    """Returns pre-written replies and route decisions in order."""
-
-    route_decisions: Iterator[RouteDecision | None]
-
-    def bind_tools(self, tools, **kwargs):
-        return self
-
-    def with_structured_output(self, schema, **kwargs):
-        return RunnableLambda(lambda _messages: {"parsed": next(self.route_decisions)})
+from tests.fakes import FakeToolModel
 
 
 def _fake_llm(routes: list[RouteDecision | None], *replies: AIMessage) -> FakeToolModel:
@@ -77,7 +59,7 @@ def test_first_turn_asks_the_first_question():
 
 
 def test_analysis_route_keeps_tool_messages_out_of_shared_state(monkeypatch):
-    monkeypatch.setattr(tools, "get_mf_history", lambda _code: _growth_series())
+    monkeypatch.setattr(market, "get_mf_history", lambda _code: _growth_series())
     llm = _fake_llm(
         [_decision(Route.ANALYSIS)],
         _tool_call(

@@ -4,12 +4,12 @@ from itertools import pairwise
 
 import pytest
 
-from portfolio_copilot.rag.chunking import (
+from portfolio_copilot.models.circulars import Section
+from portfolio_copilot.services.chunking import (
     clean_text,
     split_into_sections,
     split_section_into_chunks,
 )
-from portfolio_copilot.rag.models import Section
 
 TITLE = "Municipal debt securities"
 BOARD_HEADER = "Securities and Exchange Board of India"

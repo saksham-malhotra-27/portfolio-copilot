@@ -4,18 +4,21 @@ import pandas as pd
 import pytest
 
 from portfolio_copilot.config import RagEvalSettings
-from portfolio_copilot.rag.evaluate import (
+from portfolio_copilot.jobs.evaluate import format_misses, format_report
+from portfolio_copilot.models.circulars import SearchResult
+from portfolio_copilot.models.evaluation import (
+    EvalQuestion,
+    MetricSummary,
+    QuestionResult,
+)
+from portfolio_copilot.services.evaluation import (
     OVERALL_LABEL,
     evaluate_questions,
     find_first_relevant_rank,
-    format_misses,
-    format_report,
     rank_circulars,
     select_eval_questions,
     summarize_results,
 )
-from portfolio_copilot.rag.models import EvalQuestion, MetricSummary, QuestionResult
-from portfolio_copilot.rag.retrieval import SearchResult
 
 
 class FakeRetriever:

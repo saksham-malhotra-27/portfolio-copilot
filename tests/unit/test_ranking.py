@@ -4,9 +4,10 @@ from datetime import date, timedelta
 
 import pytest
 
-from portfolio_copilot.analysis.performance import PerformanceReport, has_full_period
-from portfolio_copilot.analysis.ranking import RankMetric, rank_reports
-from portfolio_copilot.data.models import PricePoint
+from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.models.reports import PerformanceReport, RankMetric
+from portfolio_copilot.services.performance import has_full_period
+from portfolio_copilot.services.ranking import rank_reports
 
 PERIOD_END = date(2026, 12, 16)
 

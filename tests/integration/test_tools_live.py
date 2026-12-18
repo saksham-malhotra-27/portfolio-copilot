@@ -2,21 +2,21 @@
 
 import pytest
 
-from portfolio_copilot.agent import tools
+from portfolio_copilot.tools import market
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 pytestmark = pytest.mark.integration
 
 
 def test_search_then_performance():
-    results = tools.search_mutual_funds.invoke(
+    results = market.search_mutual_funds.invoke(
         {"query": "parag parikh flexi cap direct growth"}
     )
     assert any(
         result["scheme_code"] == PARAG_PARIKH_FLEXI_CAP_DIRECT for result in results
     )
 
-    report = tools.mutual_fund_performance.invoke(
+    report = market.mutual_fund_performance.invoke(
         {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT, "years": 3}
     )
     assert report["cagr_pct"] is not None
@@ -25,6 +25,8 @@ def test_search_then_performance():
 
 
 def test_stock_rolling_returns():
-    report = tools.stock_rolling_returns.invoke({"ticker": "TCS.NS", "window_years": 1})
+    report = market.stock_rolling_returns.invoke(
+        {"ticker": "TCS.NS", "window_years": 1}
+    )
     assert report["window_count"] > 0
     assert 0 <= report["positive_share_pct"] <= 100

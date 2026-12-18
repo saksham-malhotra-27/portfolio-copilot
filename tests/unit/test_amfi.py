@@ -4,12 +4,11 @@ from datetime import date
 
 import pytest
 
-from portfolio_copilot.data.amfi import (
-    AmfiScheme,
+from portfolio_copilot.clients.amfi import normalize_category_name, parse_amfi_navs
+from portfolio_copilot.models.funds import AmfiScheme
+from portfolio_copilot.services.schemes import (
     find_schemes_in_category,
     keep_active_schemes,
-    normalize_category_name,
-    parse_amfi_navs,
 )
 
 HEADER = "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date"
