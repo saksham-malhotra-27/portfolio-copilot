@@ -9,6 +9,11 @@ from langgraph.types import Command
 
 from portfolio_copilot.agents.graph import ROUTE_KEY, ROUTE_REASON_KEY, build_graph
 from portfolio_copilot.clients.llm import create_llm
+from portfolio_copilot.clients.tracing import (
+    SESSION_ID_METADATA_KEY,
+    build_tracing_callbacks,
+    is_tracing_enabled,
+)
 from portfolio_copilot.config import LLMProvider, get_settings
 from portfolio_copilot.constants import (
     AGENT_NODE,
@@ -34,12 +39,15 @@ NODE_METADATA_KEY = "langgraph_node"
 CONFIGURABLE_KEY = "configurable"
 THREAD_ID_KEY = "thread_id"
 RECURSION_LIMIT_KEY = "recursion_limit"
+CALLBACKS_KEY = "callbacks"
+METADATA_KEY = "metadata"
 
 AI_PREFIX = "AI: "
 USER_PROMPT = "\nYou: "
 TOOL_CALL_NOTE = "  [calling {name}]"
 ROUTE_NOTE = "  [route: {route}. {reason}]"
 THREAD_NOTE = "Thread: {thread_id}\n"
+TRACING_NOTE = "Tracing: {base_url}"
 SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
 
 
@@ -71,6 +79,9 @@ def _build_config(
     return {
         CONFIGURABLE_KEY: {THREAD_ID_KEY: thread_id},
         RECURSION_LIMIT_KEY: recursion_limit,
+        CALLBACKS_KEY: build_tracing_callbacks(),
+        # One Langfuse session per thread, so a conversation reads in order.
+        METADATA_KEY: {SESSION_ID_METADATA_KEY: thread_id},
     }
 
 
@@ -145,6 +156,8 @@ def main() -> None:
 
     thread_id = args.thread or str(uuid.uuid4())
     config = _build_config(thread_id)
+    if is_tracing_enabled():
+        print(TRACING_NOTE.format(base_url=get_settings().langfuse_base_url))
     print(THREAD_NOTE.format(thread_id=thread_id))
 
     try:

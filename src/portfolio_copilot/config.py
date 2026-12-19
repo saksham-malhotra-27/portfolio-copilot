@@ -118,6 +118,10 @@ class Settings(BaseSettings):
     database_url: str
     google_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+    # Tracing is off unless both Langfuse keys are set.
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "http://localhost:3000"
 
     llm: LLMSettings = Field(default_factory=LLMSettings)
     db_pool: PoolSettings = Field(default_factory=PoolSettings)

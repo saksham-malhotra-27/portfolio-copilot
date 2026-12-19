@@ -39,6 +39,7 @@ Research only, not financial advice.
 - **Local embeddings**: Ollama `nomic-embed-text` on the GPU, at no API cost.
 - **Incremental ingestion**: unchanged circulars are skipped by content hash.
 - **Retrieval evaluation**: hit rate and MRR on a golden question set.
+- **Tracing**: optional self-hosted Langfuse, one session per conversation thread.
 
 ---
 
@@ -49,6 +50,7 @@ Research only, not financial advice.
 - **Database**: [PostgreSQL](https://www.postgresql.org/) with [pgvector](https://github.com/pgvector/pgvector), psycopg 3
 - **Embeddings**: [Ollama](https://ollama.com/) (`nomic-embed-text`), Gemini as an alternative
 - **Market data**: [mfapi.in](https://www.mfapi.in/), Yahoo Finance
+- **Observability**: [Langfuse](https://langfuse.com/), self-hosted
 - **Tooling**: uv, pydantic-settings, pytest, ruff, Docker Compose
 
 ---
@@ -97,7 +99,7 @@ flowchart LR
 ```text
 src/portfolio_copilot/
 ├── models/        # pydantic models: prices, funds, tool reports, circulars, eval results
-├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, circular dataset
+├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, Langfuse, circular dataset
 ├── repositories/  # Postgres: pools, price cache, circular store, checkpointer
 ├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion
 ├── tools/         # LangChain tools the agents call, thin wrappers over services
@@ -149,6 +151,16 @@ Each layer only imports from the layers listed above it, so tools call services,
    uv run pytest -m "not integration"   # no network needed
    uv run pytest -m integration         # needs Postgres and internet
    ```
+
+6. **Trace runs (optional)**: start a local Langfuse, then add its keys to `.env`
+   ```bash
+   docker compose --profile observability up -d langfuse-web langfuse-worker
+   ```
+   ```bash
+   LANGFUSE_PUBLIC_KEY=pk-lf-local
+   LANGFUSE_SECRET_KEY=sk-lf-local
+   ```
+   Open http://localhost:3000 and log in as `admin@example.com` / `localpassword`. Each chat thread shows up as one session. Without the keys, tracing is off.
 
 Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDDING__TYPE=gemini`. See `src/portfolio_copilot/config.py`.
 
