@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/saksham-malhotra-27/portfolio-copilot/actions/workflows/ci.yml"><img src="https://github.com/saksham-malhotra-27/portfolio-copilot/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
   <a href="#overview">About</a> •
   <a href="#key-features">Features</a> •
   <a href="#tech-stack">Tech Stack</a> •
@@ -51,7 +55,7 @@ Research only, not financial advice.
 - **Embeddings**: [Ollama](https://ollama.com/) (`nomic-embed-text`), Gemini as an alternative
 - **Market data**: [mfapi.in](https://www.mfapi.in/), Yahoo Finance
 - **Observability**: [Langfuse](https://langfuse.com/), self-hosted
-- **Tooling**: uv, pydantic-settings, pytest, ruff, Docker Compose
+- **Tooling**: uv, pydantic-settings, pytest, ruff, Docker Compose, GitHub Actions
 
 ---
 
@@ -150,6 +154,7 @@ Each layer only imports from the layers listed above it, so tools call services,
    ```bash
    uv run pytest -m "not integration"   # no network needed
    uv run pytest -m integration         # needs Postgres and internet
+   uv run pytest -m live                # only the tests that call mfapi.in and Yahoo
    ```
 
 6. **Trace runs (optional)**: start a local Langfuse, then add its keys to `.env`

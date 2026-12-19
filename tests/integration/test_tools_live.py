@@ -5,7 +5,7 @@ import pytest
 from portfolio_copilot.tools import market
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.live]
 
 
 def test_search_then_performance():

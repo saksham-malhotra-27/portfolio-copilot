@@ -9,7 +9,7 @@ from portfolio_copilot.services import prices as price_service
 from portfolio_copilot.services.prices import get_mf_history
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.live]
 
 
 def test_search_finds_scheme():

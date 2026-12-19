@@ -6,7 +6,7 @@ from portfolio_copilot.clients import yahoo
 from portfolio_copilot.services import prices as price_service
 from portfolio_copilot.services.prices import get_stock_history
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.live]
 
 TCS = "TCS.NS"
 
