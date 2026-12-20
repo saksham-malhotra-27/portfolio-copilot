@@ -43,6 +43,7 @@ Research only, not financial advice.
 - **Local embeddings**: Ollama `nomic-embed-text` on the GPU, at no API cost.
 - **Incremental ingestion**: unchanged circulars are skipped by content hash.
 - **Retrieval evaluation**: hit rate and MRR on a golden question set.
+- **Routing evaluation**: accuracy, false refusals and a confusion table for the supervisor on labelled cases in `evals/routing_cases.yaml`.
 - **Tracing**: optional self-hosted Langfuse, one session per conversation thread.
 
 ---
@@ -102,13 +103,13 @@ flowchart LR
 
 ```text
 src/portfolio_copilot/
-├── models/        # pydantic models: prices, funds, tool reports, circulars, eval results
+├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results
 ├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, Langfuse, circular dataset
 ├── repositories/  # Postgres: pools, price cache, circular store, checkpointer
 ├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion
 ├── tools/         # LangChain tools the agents call, thin wrappers over services
 ├── agents/        # prompts, supervisor, agent subgraphs, app graph
-├── jobs/          # one off commands: ingest circulars, evaluate retrieval
+├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval and routing evals
 ├── cli/           # terminal chat
 ├── config.py      # settings grouped by component
 └── constants.py   # values shared across layers
@@ -148,6 +149,11 @@ Each layer only imports from the layers listed above it, so tools call services,
    ```bash
    uv run ingest-circulars --limit 5
    uv run evaluate-retrieval
+   ```
+
+   **Evaluate routing** (calls the LLM once per case, so it runs locally and never in CI)
+   ```bash
+   uv run evaluate-routing   # --tag multi-part | --repeats 3 | --interval 5 | --provider anthropic
    ```
 
 5. **Test**

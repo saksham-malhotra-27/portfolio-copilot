@@ -1314,6 +1314,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
     { name = "tenacity" },
     { name = "yfinance" },
 ]
@@ -1341,6 +1342,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "tenacity", specifier = ">=9.1.4" },
     { name = "yfinance", specifier = ">=1.8.0" },
 ]

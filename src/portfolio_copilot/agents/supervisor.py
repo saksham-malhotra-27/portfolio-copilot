@@ -1,11 +1,9 @@
 """The supervisor: decides which agents answer each question."""
 
 from collections.abc import Callable
-from enum import StrEnum, auto
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage, SystemMessage
-from pydantic import BaseModel, Field
 
 from portfolio_copilot.agents.prompts import ROUTER_PROMPT
 from portfolio_copilot.agents.workers import select_conversation
@@ -15,24 +13,9 @@ from portfolio_copilot.constants import (
     OUT_OF_SCOPE_NODE,
     RULES_AGENT_NODE,
 )
+from portfolio_copilot.models.routing import Route, RouteDecision
 
 PARSED_KEY = "parsed"
-
-
-class Route(StrEnum):
-    """The choices the supervisor can make."""
-
-    ANALYSIS = auto()
-    RULES = auto()
-    BOTH = auto()
-    OUT_OF_SCOPE = auto()
-
-
-class RouteDecision(BaseModel):
-    """Which agents should answer the user's last message."""
-
-    route: Route = Field(description="The route for the user's last message.")
-    reason: str = Field(description="One short sentence on why.")
 
 
 # Agents that run for each route, in order.

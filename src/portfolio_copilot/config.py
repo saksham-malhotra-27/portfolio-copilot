@@ -108,6 +108,16 @@ class RagEvalSettings(BaseModel):
     top_circulars: int = 10
 
 
+class RoutingEvalSettings(BaseModel):
+    """Routing evaluation against the labelled cases."""
+
+    cases_path: Path = Path("evals/routing_cases.yaml")
+    # Times each case is routed; above 1 also shows unstable cases.
+    repeats: int = 1
+    # Minimum gap between router calls; the Gemini free tier allows about 15 a minute.
+    call_interval_seconds: float = 5.0
+
+
 class Settings(BaseSettings):
     """All settings. Shared credentials stay top level."""
 
@@ -132,6 +142,7 @@ class Settings(BaseSettings):
     source: SourceSettings = Field(default_factory=SourceSettings)
     rag_search: RagSearchSettings = Field(default_factory=RagSearchSettings)
     rag_eval: RagEvalSettings = Field(default_factory=RagEvalSettings)
+    routing_eval: RoutingEvalSettings = Field(default_factory=RoutingEvalSettings)
 
 
 @cache

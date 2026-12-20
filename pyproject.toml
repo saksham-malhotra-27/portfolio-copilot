@@ -23,6 +23,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
     "tenacity>=9.1.4",
     "yfinance>=1.8.0",
 ]
@@ -30,7 +31,8 @@ dependencies = [
 [project.scripts]
 portfolio-copilot = "portfolio_copilot.cli.main:main"
 ingest-circulars = "portfolio_copilot.jobs.ingest:run_ingestion"
-evaluate-retrieval = "portfolio_copilot.jobs.evaluate:run_evaluation"
+evaluate-retrieval = "portfolio_copilot.jobs.evals.retrieval:run_evaluation"
+evaluate-routing = "portfolio_copilot.jobs.evals.routing:run_routing_evaluation"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

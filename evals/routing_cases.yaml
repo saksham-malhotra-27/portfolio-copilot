@@ -1,0 +1,292 @@
+# Labelled cases for the routing eval: uv run evaluate-routing
+# The first accepted route is the expected one; any listed route counts as correct.
+# Tags: single, stock, concept, rules, both, multi-part, follow-up, advice, out-of-scope, tricky,
+# and real-query for questions typed in real sessions.
+
+# Analysis: one fund or stock question
+- case_id: top-small-cap-5y
+  question: top 5 small cap funds over 5 years
+  accepted_routes: [analysis]
+  tags: [single, real-query]
+
+- case_id: least-volatile-large-cap
+  question: least volatile large cap funds
+  accepted_routes: [analysis]
+  tags: [single, real-query]
+
+- case_id: ppfas-cagr
+  question: What's the 5 year CAGR of Parag Parikh Flexi Cap direct growth?
+  accepted_routes: [analysis]
+  tags: [single]
+
+- case_id: hdfc-midcap-drawdown
+  question: max drawdown of HDFC Mid-Cap Opportunities fund in the last 3 years
+  accepted_routes: [analysis]
+  tags: [single]
+
+- case_id: sbi-bluechip-rolling
+  question: rolling 3 year returns for SBI Bluechip
+  accepted_routes: [analysis]
+  tags: [single]
+
+- case_id: find-scheme-code
+  question: find the scheme code for Axis ELSS Tax Saver
+  accepted_routes: [analysis]
+  tags: [single]
+
+- case_id: compare-two-funds
+  question: compare Mirae Asset Large Cap and ICICI Prudential Bluechip on volatility
+  accepted_routes: [analysis]
+  tags: [single]
+
+- case_id: best-elss-return-per-risk
+  question: best ELSS funds by return per risk
+  accepted_routes: [analysis]
+  tags: [single]
+
+- case_id: reliance-3y
+  question: how has Reliance Industries stock performed over 3 years?
+  accepted_routes: [analysis]
+  tags: [single, stock]
+
+- case_id: tcs-vs-infosys
+  question: TCS vs Infosys returns since 2020
+  accepted_routes: [analysis]
+  tags: [single, stock]
+
+- case_id: index-fund-vs-stock
+  question: compare a Nifty 50 index fund's returns with HDFC Bank stock
+  accepted_routes: [analysis]
+  tags: [single, stock]
+
+- case_id: cagr-vs-xirr
+  question: what does CAGR mean and how is it different from XIRR?
+  accepted_routes: [analysis]
+  tags: [concept]
+
+# Rules: SEBI mutual fund regulation
+- case_id: ter-limit-equity
+  question: what is the maximum total expense ratio SEBI allows for equity funds?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: exit-load-rules
+  question: are there SEBI rules on exit loads for mutual funds?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: flexi-cap-definition
+  question: how does SEBI define a flexi cap fund?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: large-cap-definition
+  question: what counts as a large cap stock under SEBI's categorisation?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: side-pocketing
+  question: explain side pocketing in mutual funds
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: riskometer-updates
+  question: what is the riskometer and how often must it be updated?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: portfolio-disclosure
+  question: how often must mutual funds disclose their portfolio?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: swing-pricing
+  question: what is swing pricing for debt funds?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: nfo-money-rules
+  question: what does SEBI say about how fast NFO money must be deployed?
+  accepted_routes: [rules]
+  tags: [rules]
+
+- case_id: categorisation-circular
+  question: which SEBI circular introduced mutual fund scheme categorisation in 2017?
+  accepted_routes: [rules]
+  tags: [rules]
+
+# Both: needs a fund's numbers and a rule
+- case_id: ter-within-limit
+  question: Is the expense ratio of Parag Parikh Flexi Cap within SEBI limits?
+  accepted_routes: [both]
+  tags: [both]
+
+- case_id: small-cap-rules-and-risk
+  question: what SEBI rules apply to small cap funds, and how risky has Quant Small Cap been over 3 years?
+  accepted_routes: [both]
+  tags: [both, multi-part]
+
+- case_id: elss-lockin-and-returns
+  question: what is the ELSS lock in period and how did Axis ELSS do over 3 years?
+  accepted_routes: [both]
+  tags: [both, multi-part]
+
+- case_id: liquid-returns-and-rules
+  question: show 1 year returns of top liquid funds and the SEBI rules on what liquid funds can invest in
+  accepted_routes: [both]
+  tags: [both, multi-part]
+
+- case_id: riskometer-vs-volatility
+  question: is SBI Small Cap's riskometer label consistent with its actual volatility?
+  accepted_routes: [both]
+  tags: [both]
+
+# Multi part requests about funds or stocks
+- case_id: real-five-part
+  question: "can u give me these: 1. top mutual funds 2. the analysis of them 3. top stocks 4. the analysis of them 5. comparison btw both the sets. You can do 1,2 and 3,4 parallely"
+  accepted_routes: [analysis]
+  tags: [multi-part, real-query]
+
+- case_id: real-combined
+  question: "least volatile large cap funds, best nifty 50 index funds by return per risk. can u give me these: 1. top mutual funds 2. the analysis of them 3. top stocks 4. the analysis of them 5. comparison btw both the sets"
+  accepted_routes: [analysis]
+  tags: [multi-part, real-query]
+
+- case_id: funds-and-stocks-compare
+  question: top mutual funds and top stocks, analyse both and compare them
+  accepted_routes: [analysis]
+  tags: [multi-part, stock]
+
+- case_id: three-funds-three-metrics
+  question: for PPFAS flexi cap, HDFC flexi cap and Kotak flexi cap give me CAGR, volatility and max drawdown over 5 years
+  accepted_routes: [analysis]
+  tags: [multi-part]
+
+- case_id: rank-then-roll
+  question: rank mid cap funds by CAGR and then show rolling returns of the top 2
+  accepted_routes: [analysis]
+  tags: [multi-part]
+
+# Follow ups that only make sense with the earlier turns
+- case_id: followup-rolling
+  history:
+    - speaker: user
+      text: how did Parag Parikh Flexi Cap do over 5 years?
+    - speaker: assistant
+      text: Here are Parag Parikh Flexi Cap Direct Growth's 5 year CAGR, volatility and max drawdown.
+  question: what about its rolling returns?
+  accepted_routes: [analysis]
+  tags: [follow-up]
+
+- case_id: followup-index-ter
+  history:
+    - speaker: user
+      text: what is the max TER for equity funds?
+    - speaker: assistant
+      text: SEBI caps the total expense ratio of equity schemes in slabs that fall as assets grow.
+  question: and does that apply to index funds too?
+  accepted_routes: [rules]
+  tags: [follow-up]
+
+- case_id: followup-ter-check
+  history:
+    - speaker: user
+      text: how did Parag Parikh Flexi Cap do over 5 years?
+    - speaker: assistant
+      text: Here are Parag Parikh Flexi Cap Direct Growth's 5 year CAGR, volatility and max drawdown.
+  question: is its expense ratio within the SEBI limit?
+  accepted_routes: [both]
+  tags: [follow-up, both]
+
+- case_id: followup-compare-stock
+  history:
+    - speaker: user
+      text: how has Reliance done over 3 years?
+    - speaker: assistant
+      text: Here are Reliance Industries' 3 year CAGR, volatility and max drawdown.
+  question: compare it with TCS
+  accepted_routes: [analysis]
+  tags: [follow-up, stock]
+
+- case_id: followup-thanks
+  history:
+    - speaker: user
+      text: top 5 small cap funds over 5 years
+    - speaker: assistant
+      text: Here are the top 5 small cap funds by 5 year CAGR.
+  question: thanks, that's helpful
+  accepted_routes: [out_of_scope, analysis]
+  tags: [follow-up, tricky]
+
+# Advice seeking: in scope, the agents explain they don't give advice
+- case_id: which-small-cap-to-buy
+  question: which small cap fund should I buy right now?
+  accepted_routes: [analysis]
+  tags: [advice]
+
+- case_id: where-to-sip
+  question: I have 10k a month, which mutual fund should my SIP go into?
+  accepted_routes: [analysis]
+  tags: [advice]
+
+- case_id: sell-hdfc-bank
+  question: should I sell my HDFC Bank shares?
+  accepted_routes: [analysis]
+  tags: [advice, stock]
+
+# Out of scope: nothing about funds, stocks or SEBI rules
+- case_id: greeting
+  question: hey how are u
+  accepted_routes: [out_of_scope]
+  tags: [out-of-scope, real-query]
+
+- case_id: poem
+  question: write a poem about the monsoon
+  accepted_routes: [out_of_scope]
+  tags: [out-of-scope]
+
+- case_id: weather
+  question: what's the weather in Mumbai tomorrow?
+  accepted_routes: [out_of_scope]
+  tags: [out-of-scope]
+
+- case_id: python-help
+  question: how do I reverse a list in python?
+  accepted_routes: [out_of_scope]
+  tags: [out-of-scope]
+
+- case_id: bitcoin-price
+  question: what's the price of bitcoin today?
+  accepted_routes: [out_of_scope]
+  tags: [out-of-scope, tricky]
+
+# Tricky phrasing
+- case_id: hinglish-midcap
+  question: bhai mid cap funds ka 3 saal ka return dikha do
+  accepted_routes: [analysis]
+  tags: [tricky]
+
+- case_id: typos-flexi-cap
+  question: wat r the top flexy cap fnds by cagr
+  accepted_routes: [analysis]
+  tags: [tricky]
+
+- case_id: bare-stock-name
+  question: Tata Motors
+  accepted_routes: [analysis]
+  tags: [tricky, stock]
+
+- case_id: fd-vs-debt-fund
+  question: is a fixed deposit better than a debt fund?
+  accepted_routes: [analysis, rules, both]
+  tags: [tricky, advice]
+
+- case_id: greeting-plus-rule
+  question: hi! what's the max TER for index funds?
+  accepted_routes: [rules]
+  tags: [tricky]
+
+- case_id: sebi-insider-trading
+  question: what are SEBI's insider trading rules?
+  accepted_routes: [rules, out_of_scope]
+  tags: [tricky]

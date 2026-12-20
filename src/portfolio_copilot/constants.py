@@ -25,6 +25,10 @@ MESSAGES_KEY = "messages"
 # Key of the payload the human node sends with interrupt().
 QUESTION_KEY = "question"
 
+# Run config keys LangChain reads for callback handlers and run metadata.
+CALLBACKS_KEY = "callbacks"
+METADATA_KEY = "metadata"
+
 # Pydantic dump mode that turns dates and enums into JSON safe values.
 JSON_DUMP_MODE = "json"
 

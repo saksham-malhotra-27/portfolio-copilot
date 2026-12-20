@@ -8,8 +8,10 @@ from langfuse.langchain import CallbackHandler
 
 from portfolio_copilot.config import get_settings
 
-# Run metadata key Langfuse reads to group traces into one session.
+# Run metadata keys Langfuse reads: the session that groups traces, the trace name and tags.
 SESSION_ID_METADATA_KEY = "langfuse_session_id"
+TRACE_NAME_METADATA_KEY = "langfuse_trace_name"
+TAGS_METADATA_KEY = "langfuse_tags"
 
 
 def is_tracing_enabled() -> bool:

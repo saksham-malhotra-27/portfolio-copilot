@@ -17,7 +17,9 @@ from portfolio_copilot.clients.tracing import (
 from portfolio_copilot.config import LLMProvider, get_settings
 from portfolio_copilot.constants import (
     AGENT_NODE,
+    CALLBACKS_KEY,
     MESSAGES_KEY,
+    METADATA_KEY,
     QUESTION_KEY,
     SUPERVISOR_NODE,
 )
@@ -39,8 +41,6 @@ NODE_METADATA_KEY = "langgraph_node"
 CONFIGURABLE_KEY = "configurable"
 THREAD_ID_KEY = "thread_id"
 RECURSION_LIMIT_KEY = "recursion_limit"
-CALLBACKS_KEY = "callbacks"
-METADATA_KEY = "metadata"
 
 AI_PREFIX = "AI: "
 USER_PROMPT = "\nYou: "

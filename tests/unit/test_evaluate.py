@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from portfolio_copilot.config import RagEvalSettings
-from portfolio_copilot.jobs.evaluate import format_misses, format_report
+from portfolio_copilot.jobs.evals.retrieval import format_misses, format_report
 from portfolio_copilot.models.circulars import SearchResult
 from portfolio_copilot.models.evaluation import (
     EvalQuestion,
