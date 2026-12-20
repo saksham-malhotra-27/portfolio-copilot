@@ -6,7 +6,7 @@ import pytest
 
 from portfolio_copilot.clients.amfi import normalize_category_name, parse_amfi_navs
 from portfolio_copilot.models.funds import AmfiScheme
-from portfolio_copilot.services.schemes import (
+from portfolio_copilot.services.market.schemes import (
     find_schemes_in_category,
     keep_active_schemes,
 )

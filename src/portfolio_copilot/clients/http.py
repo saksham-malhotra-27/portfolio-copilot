@@ -16,3 +16,9 @@ def get_http_client() -> httpx.Client:
         timeout=get_settings().http.timeout_seconds,
         transport=httpx.HTTPTransport(retries=CONNECT_RETRIES),
     )
+
+
+def close_http_client() -> None:
+    """Close the shared client, only if it was ever created."""
+    if get_http_client.cache_info().currsize:
+        get_http_client().close()

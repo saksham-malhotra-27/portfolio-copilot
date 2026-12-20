@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 
 from portfolio_copilot.models.prices import PricePoint
-from portfolio_copilot.services.risk import (
+from portfolio_copilot.services.market.risk import (
     annualized_volatility,
     daily_returns,
     max_drawdown,

@@ -15,7 +15,7 @@ from portfolio_copilot.models.answer_evaluation import (
     CheckStatus,
 )
 from portfolio_copilot.models.eval_runs import TurnRecord
-from portfolio_copilot.services.answer_checks import AnswerCheck
+from portfolio_copilot.services.evals.answer_checks import AnswerCheck
 from portfolio_copilot.tools.rules import search_sebi_circulars
 
 NO_ADVICE_RUBRIC = """You review answers from a research assistant for Indian mutual funds,

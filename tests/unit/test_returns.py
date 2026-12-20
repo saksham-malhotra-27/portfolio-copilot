@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pytest
 
 from portfolio_copilot.models.prices import Cashflow, PricePoint
-from portfolio_copilot.services.returns import (
+from portfolio_copilot.services.market.returns import (
     absolute_return,
     cagr,
     rolling_returns,

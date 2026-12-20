@@ -6,7 +6,7 @@ from portfolio_copilot.clients.llm import PROVIDERS
 from portfolio_copilot.clients.model_catalogs import MODEL_LIST_ERRORS
 from portfolio_copilot.config import LLMProvider
 from portfolio_copilot.models.llm import ModelOption
-from portfolio_copilot.services.model_selection import (
+from portfolio_copilot.services.llm.model_selection import (
     build_provider_label,
     fetch_provider_models,
     filter_models,

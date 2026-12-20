@@ -8,7 +8,7 @@ from langgraph.types import Command
 
 from portfolio_copilot.agents.graph import build_graph
 from portfolio_copilot.agents.supervisor import Route, RouteDecision
-from portfolio_copilot.repositories.checkpoints import get_checkpointer
+from portfolio_copilot.repositories.conversations.checkpoints import get_checkpointer
 from portfolio_copilot.repositories.pool import get_pool
 from tests.fakes import FakeToolModel
 

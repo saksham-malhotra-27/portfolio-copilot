@@ -15,7 +15,7 @@ from portfolio_copilot.models.circulars import (
     PreparedSection,
     SearchResult,
 )
-from portfolio_copilot.repositories.circular_schema import init_circular_tables
+from portfolio_copilot.repositories.circulars.schema import init_circular_tables
 from portfolio_copilot.repositories.pool import create_pool
 
 # Filtered HNSW searches keep scanning until LIMIT rows pass the WHERE.

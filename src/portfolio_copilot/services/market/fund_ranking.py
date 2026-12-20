@@ -12,13 +12,13 @@ from portfolio_copilot.models.reports import (
     RankMetric,
     SkippedFund,
 )
-from portfolio_copilot.services.performance import (
+from portfolio_copilot.services.market.performance import (
     build_performance_report,
     has_full_period,
 )
-from portfolio_copilot.services.prices import get_mf_history
-from portfolio_copilot.services.ranking import rank_reports
-from portfolio_copilot.services.schemes import (
+from portfolio_copilot.services.market.prices import get_mf_history
+from portfolio_copilot.services.market.ranking import rank_reports
+from portfolio_copilot.services.market.schemes import (
     find_schemes_in_category,
     get_active_schemes,
 )

@@ -11,7 +11,7 @@ from langchain_core.runnables import RunnableLambda
 
 from portfolio_copilot.agents.supervisor import build_router
 from portfolio_copilot.clients.llm import resolve_model_name
-from portfolio_copilot.clients.tracing import flush_tracing, is_tracing_enabled
+from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.jobs.evals.common import (
     NO_CASES_NOTE,
@@ -22,14 +22,15 @@ from portfolio_copilot.jobs.evals.common import (
     create_llm_or_exit,
     load_case_file,
 )
+from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.routing import (
     Route,
     RouteDecision,
     RoutingResult,
     RoutingSummary,
 )
-from portfolio_copilot.services.eval_common import Pacer
-from portfolio_copilot.services.routing_evaluation import (
+from portfolio_copilot.services.evals.common import Pacer
+from portfolio_copilot.services.evals.routing import (
     UNREADABLE_LABEL,
     RouteDecider,
     build_confusion,
@@ -187,7 +188,7 @@ def run_routing_evaluation() -> None:
         decide_route = _build_traced_router(llm, run_id, args.interval)
         results = evaluate_cases(cases, decide_route, args.repeats)
     finally:
-        flush_tracing()
+        close_resources()
 
     print()
     print(format_summary(summarize_routing(results)))

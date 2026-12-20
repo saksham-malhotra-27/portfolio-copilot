@@ -108,8 +108,18 @@ flowchart LR
 src/portfolio_copilot/
 ├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results, model options, user profile
 ├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, provider model lists, Langfuse, circular dataset
-├── repositories/  # Postgres: pools, price cache, circular store, checkpointer, memory store
-├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion, model selection, user memory
+├── repositories/  # Postgres, by context
+│   ├── market/         # price cache
+│   ├── circulars/      # circular schema and chunk store
+│   ├── conversations/  # LangGraph checkpointer
+│   ├── memory/         # LangGraph store for user memories
+│   └── pool.py         # the data pool and the LangGraph pool
+├── services/      # business logic, by context
+│   ├── market/         # prices, scheme search, returns, risk, rankings
+│   ├── circulars/      # chunking, ingestion, retrieval
+│   ├── memory/         # user profile updates
+│   ├── llm/            # provider and model selection
+│   └── evals/          # shared eval helpers, turn runner, retrieval, routing, answer and memory evals
 ├── tools/         # LangChain tools the agents call, thin wrappers over services, including memory tools
 ├── agents/        # prompts, supervisor, agent subgraphs, app graph
 ├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval, routing, answer and memory evals
@@ -118,7 +128,7 @@ src/portfolio_copilot/
 └── constants.py   # values shared across layers
 ```
 
-Each layer only imports from the layers listed above it, so tools call services, and services call clients and repositories.
+Each layer only imports from the layers listed above it, so tools call services, and services call clients and repositories. Inside a layer, code is grouped by context, so a new feature for circulars goes in `services/circulars/` and `repositories/circulars/`.
 
 ---
 
@@ -187,7 +197,7 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDD
 
 | Pattern | Where |
 |---|---|
-| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `services/ranking.py` |
+| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `services/market/ranking.py` |
 | Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
 | Registry | `PROVIDERS` in `clients/llm.py`, `AGENT_SPECS` in `agents/workers.py`, `ROUTE_PLANS` in `agents/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |

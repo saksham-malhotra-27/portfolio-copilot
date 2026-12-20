@@ -6,8 +6,12 @@ from datetime import date, timedelta
 from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_VOLATILITY
 from portfolio_copilot.models.prices import PricePoint
 from portfolio_copilot.models.reports import PerformanceReport, RollingReturnsReport
-from portfolio_copilot.services.returns import absolute_return, cagr, rolling_returns
-from portfolio_copilot.services.risk import annualized_volatility, max_drawdown
+from portfolio_copilot.services.market.returns import (
+    absolute_return,
+    cagr,
+    rolling_returns,
+)
+from portfolio_copilot.services.market.risk import annualized_volatility, max_drawdown
 
 PERCENT = 100
 PERCENT_DECIMALS = 2

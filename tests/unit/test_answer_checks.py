@@ -11,8 +11,11 @@ from portfolio_copilot.models.answer_evaluation import (
     CheckStatus,
 )
 from portfolio_copilot.models.eval_runs import ToolCallRecord, TurnRecord
-from portfolio_copilot.services import answer_checks
-from portfolio_copilot.services.answer_judge import JudgeVerdict, build_judge_checks
+from portfolio_copilot.services.evals import answer_checks
+from portfolio_copilot.services.evals.answer_judge import (
+    JudgeVerdict,
+    build_judge_checks,
+)
 
 CIRCULAR = "SEBI/HO/IMD/IMD-PoD-1/P/CIR/2025/26"
 PERFORMANCE_OUTPUT = {

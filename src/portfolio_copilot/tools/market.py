@@ -6,13 +6,13 @@ from langchain_core.tools import tool
 
 from portfolio_copilot.constants import JSON_DUMP_MODE
 from portfolio_copilot.models.reports import RankMetric
-from portfolio_copilot.services.fund_ranking import rank_funds_in_category
-from portfolio_copilot.services.performance import (
+from portfolio_copilot.services.market.fund_ranking import rank_funds_in_category
+from portfolio_copilot.services.market.performance import (
     build_performance_report,
     build_rolling_report,
 )
-from portfolio_copilot.services.prices import get_mf_history, get_stock_history
-from portfolio_copilot.services.schemes import search_schemes
+from portfolio_copilot.services.market.prices import get_mf_history, get_stock_history
+from portfolio_copilot.services.market.schemes import search_schemes
 
 TOOL_SEARCH_LIMIT = 5
 TOOL_RANK_LIMIT = 10

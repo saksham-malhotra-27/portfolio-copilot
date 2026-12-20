@@ -14,7 +14,7 @@ from portfolio_copilot.models.routing import (
     Speaker,
     Turn,
 )
-from portfolio_copilot.services.eval_common import (
+from portfolio_copilot.services.evals.common import (
     OVERALL_LABEL,
     parse_cases,
     select_cases,

@@ -6,9 +6,12 @@ import logging
 from portfolio_copilot.clients.circular_sources import get_source
 from portfolio_copilot.clients.embeddings import get_embedder
 from portfolio_copilot.clients.http import get_http_client
-from portfolio_copilot.repositories.circulars import close_chunk_store, get_chunk_store
+from portfolio_copilot.repositories.circulars.store import (
+    close_chunk_store,
+    get_chunk_store,
+)
 from portfolio_copilot.repositories.pool import get_pool
-from portfolio_copilot.services.ingestion import ingest_circulars
+from portfolio_copilot.services.circulars.ingestion import ingest_circulars
 
 SUMMARY_NOTE = (
     "Inserted {inserted}, updated {updated}, skipped {skipped}, "

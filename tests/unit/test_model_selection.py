@@ -7,7 +7,7 @@ from portfolio_copilot.clients import llm as llm_factory
 from portfolio_copilot.clients.llm import PROVIDERS, MissingApiKeyError
 from portfolio_copilot.config import LLMProvider, Settings
 from portfolio_copilot.models.llm import ModelOption
-from portfolio_copilot.services import model_selection
+from portfolio_copilot.services.llm import model_selection
 
 MODELS = [
     ModelOption(model_id="google/gemini-3.5-flash-lite", display_name="Gemini Lite"),

@@ -9,8 +9,12 @@ from portfolio_copilot.models.memory_evaluation import (
     MemoryResult,
     MemorySummary,
 )
-from portfolio_copilot.services.eval_common import parse_cases, summarize_by_group
-from portfolio_copilot.services.eval_runner import EvalConversation
+from portfolio_copilot.services.evals.common import (
+    describe_run_error,
+    parse_cases,
+    summarize_by_group,
+)
+from portfolio_copilot.services.evals.runner import EvalConversation
 
 LIST_SEPARATOR = ", "
 NONE_SAVED = "none"
@@ -146,7 +150,7 @@ def evaluate_memory_case(
         profile = conversation.load_profile()
     # One broken case is reported and the rest of the run continues.
     except Exception as error:  # noqa: BLE001
-        return MemoryResult(case=case, run_error=repr(error))
+        return MemoryResult(case=case, run_error=describe_run_error(error))
     return MemoryResult(
         case=case,
         profile=profile,

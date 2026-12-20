@@ -1,7 +1,7 @@
 """Terminal commands to see or forget what the copilot remembers about a user."""
 
-from portfolio_copilot.repositories.memory_store import get_memory_store
-from portfolio_copilot.services.user_memory import clear_profile, load_profile
+from portfolio_copilot.repositories.memory.store import get_memory_store
+from portfolio_copilot.services.memory.profile import clear_profile, load_profile
 
 PROFILE_JSON_INDENT = 2
 EMPTY_MEMORY_NOTE = "Nothing saved for user '{user_id}'."

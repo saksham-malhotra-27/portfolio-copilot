@@ -15,7 +15,7 @@ from portfolio_copilot.models.memory import (
     RiskAppetite,
     UserProfile,
 )
-from portfolio_copilot.services.user_memory import (
+from portfolio_copilot.services.memory.profile import (
     get_user_id,
     load_profile,
     save_profile,

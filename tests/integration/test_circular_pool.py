@@ -2,8 +2,8 @@
 
 import pytest
 
-from portfolio_copilot.repositories.circular_schema import init_circular_tables
-from portfolio_copilot.repositories.circulars import get_circular_pool
+from portfolio_copilot.repositories.circulars.schema import init_circular_tables
+from portfolio_copilot.repositories.circulars.store import get_circular_pool
 
 pytestmark = pytest.mark.integration
 

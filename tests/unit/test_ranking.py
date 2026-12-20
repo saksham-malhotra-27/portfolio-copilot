@@ -6,8 +6,8 @@ import pytest
 
 from portfolio_copilot.models.prices import PricePoint
 from portfolio_copilot.models.reports import PerformanceReport, RankMetric
-from portfolio_copilot.services.performance import has_full_period
-from portfolio_copilot.services.ranking import rank_reports
+from portfolio_copilot.services.market.performance import has_full_period
+from portfolio_copilot.services.market.ranking import rank_reports
 
 PERIOD_END = date(2026, 12, 16)
 

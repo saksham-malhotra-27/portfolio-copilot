@@ -10,7 +10,7 @@ from portfolio_copilot.models.memory import (
     RiskAppetite,
     UserProfile,
 )
-from portfolio_copilot.services import user_memory
+from portfolio_copilot.services.memory import profile as user_memory
 
 TCS = Holding(
     name="Tata Consultancy Services", kind=HoldingKind.STOCK, identifier="TCS.NS"

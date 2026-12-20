@@ -9,6 +9,10 @@ from pydantic import TypeAdapter
 
 OVERALL_LABEL = "overall"
 REPEATED_IDS_MESSAGE = "Repeated case ids: {case_ids}"
+RUN_ERROR_TEMPLATE = "{error_type}: {message}"
+# Long enough to name the problem, short enough to keep the report readable.
+MAX_RUN_ERROR_CHARS = 200
+EMPTY_MESSAGE = ""
 
 
 class TaggedCase(Protocol):
@@ -31,6 +35,15 @@ def parse_cases[CaseT: IdentifiedCase](
     if repeated_ids:
         raise ValueError(REPEATED_IDS_MESSAGE.format(case_ids=repeated_ids))
     return cases
+
+
+def describe_run_error(error: Exception) -> str:
+    """The error's type and the first line of its message, cut to a readable length."""
+    first_line = next(iter(str(error).splitlines()), EMPTY_MESSAGE)
+    description = RUN_ERROR_TEMPLATE.format(
+        error_type=type(error).__name__, message=first_line
+    )
+    return description[:MAX_RUN_ERROR_CHARS]
 
 
 def select_cases[CaseT: TaggedCase](cases: list[CaseT], tag: str | None) -> list[CaseT]:

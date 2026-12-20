@@ -11,7 +11,7 @@ from portfolio_copilot.models.evaluation import (
     MetricSummary,
     QuestionResult,
 )
-from portfolio_copilot.services.evaluation import (
+from portfolio_copilot.services.evals.retrieval import (
     OVERALL_LABEL,
     evaluate_questions,
     find_first_relevant_rank,

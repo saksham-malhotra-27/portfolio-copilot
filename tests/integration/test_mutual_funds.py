@@ -5,8 +5,8 @@ import pytest
 
 from portfolio_copilot.clients import mfapi
 from portfolio_copilot.clients.mfapi import search_schemes
-from portfolio_copilot.services import prices as price_service
-from portfolio_copilot.services.prices import get_mf_history
+from portfolio_copilot.services.market import prices as price_service
+from portfolio_copilot.services.market.prices import get_mf_history
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]

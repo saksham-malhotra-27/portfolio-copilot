@@ -12,7 +12,7 @@ from portfolio_copilot.models.evaluation import (
     MetricSummary,
     QuestionResult,
 )
-from portfolio_copilot.services.eval_common import OVERALL_LABEL, summarize_by_group
+from portfolio_copilot.services.evals.common import OVERALL_LABEL, summarize_by_group
 
 __all__ = ["OVERALL_LABEL"]
 

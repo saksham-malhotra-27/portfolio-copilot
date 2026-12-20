@@ -9,9 +9,13 @@ from portfolio_copilot.models.answer_evaluation import (
     CheckName,
     CheckStatus,
 )
-from portfolio_copilot.services.answer_checks import AnswerCheck
-from portfolio_copilot.services.eval_common import parse_cases, summarize_by_group
-from portfolio_copilot.services.eval_runner import EvalConversation
+from portfolio_copilot.services.evals.answer_checks import AnswerCheck
+from portfolio_copilot.services.evals.common import (
+    describe_run_error,
+    parse_cases,
+    summarize_by_group,
+)
+from portfolio_copilot.services.evals.runner import EvalConversation
 
 # The single thread every answer case runs in.
 ANSWER_THREAD = "main"
@@ -64,7 +68,7 @@ def evaluate_answer_case(
         ]
     # One broken case is reported and the rest of the run continues.
     except Exception as error:  # noqa: BLE001
-        return AnswerResult(case=case, run_error=repr(error))
+        return AnswerResult(case=case, run_error=describe_run_error(error))
     return AnswerResult(case=case, turn=turn, check_results=check_results)
 
 

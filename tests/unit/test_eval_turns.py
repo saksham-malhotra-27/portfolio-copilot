@@ -18,9 +18,10 @@ from portfolio_copilot.models.answer_evaluation import (
 from portfolio_copilot.models.memory_evaluation import MemoryCase, MemoryStep
 from portfolio_copilot.models.prices import PricePoint
 from portfolio_copilot.models.routing import Route, RouteDecision
-from portfolio_copilot.services import answer_evaluation, memory_evaluation
-from portfolio_copilot.services.answer_checks import CODE_CHECKS
-from portfolio_copilot.services.eval_runner import EvalConversation
+from portfolio_copilot.services.evals import answers as answer_evaluation
+from portfolio_copilot.services.evals import memory as memory_evaluation
+from portfolio_copilot.services.evals.answer_checks import CODE_CHECKS
+from portfolio_copilot.services.evals.runner import EvalConversation
 from portfolio_copilot.tools import market
 from portfolio_copilot.tools.toolsets import TOOLS
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT

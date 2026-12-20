@@ -7,7 +7,7 @@ from langchain_core.tools import tool
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.constants import JSON_DUMP_MODE
 from portfolio_copilot.models.circulars import CircularPassage, SearchResult
-from portfolio_copilot.services.retrieval import vector_search
+from portfolio_copilot.services.circulars.retrieval import vector_search
 
 
 def _to_passage(search_result: SearchResult) -> CircularPassage:

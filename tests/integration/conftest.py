@@ -3,7 +3,7 @@
 import pytest
 
 from portfolio_copilot.lifecycle import close_resources
-from portfolio_copilot.repositories.prices import init_price_tables
+from portfolio_copilot.repositories.market.prices import init_price_tables
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -7,7 +7,7 @@ from portfolio_copilot.models.memory import (
     UserProfile,
 )
 from portfolio_copilot.models.memory_evaluation import ExpectedProfile
-from portfolio_copilot.services.memory_evaluation import check_recall, compare_profile
+from portfolio_copilot.services.evals.memory import check_recall, compare_profile
 
 PROFILE = UserProfile(
     name="Asha",

@@ -4,7 +4,7 @@ import argparse
 import logging
 
 from portfolio_copilot.clients.llm import resolve_model_name
-from portfolio_copilot.clients.tracing import flush_tracing, is_tracing_enabled
+from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import LLMProvider, get_settings
 from portfolio_copilot.jobs.evals.common import (
     ESTIMATED_LLM_CALLS_PER_TURN,
@@ -17,14 +17,16 @@ from portfolio_copilot.jobs.evals.common import (
     create_llm_or_exit,
     load_case_file,
 )
+from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.answer_evaluation import (
     AnswerCase,
     AnswerResult,
     AnswerSummary,
     CheckName,
 )
-from portfolio_copilot.services.answer_checks import CODE_CHECKS
-from portfolio_copilot.services.answer_evaluation import (
+from portfolio_copilot.services.evals.answer_checks import CODE_CHECKS
+from portfolio_copilot.services.evals.answer_judge import build_judge_checks
+from portfolio_copilot.services.evals.answers import (
     JUDGE_CHECKS,
     build_check_registry,
     evaluate_answer_case,
@@ -34,9 +36,8 @@ from portfolio_copilot.services.answer_evaluation import (
     require_registered_checks,
     summarize_answers,
 )
-from portfolio_copilot.services.answer_judge import build_judge_checks
-from portfolio_copilot.services.eval_common import Pacer, select_cases
-from portfolio_copilot.services.eval_runner import EvalConversation
+from portfolio_copilot.services.evals.common import Pacer, select_cases
+from portfolio_copilot.services.evals.runner import EvalConversation
 
 EVAL_NAME = "answer-eval"
 # The answer eval's cases use one placeholder user; memory has its own eval.
@@ -44,7 +45,9 @@ ANSWER_EVAL_USER_ID = "answer-eval-user"
 
 LABEL_WIDTH = 14
 COUNT_WIDTH = 7
-CHECK_WIDTH = 13
+COLUMN_GAP = 2
+# Wide enough for the longest check name, so headers never run together.
+CHECK_WIDTH = max(len(check_name) for check_name in CheckName) + COLUMN_GAP
 NOT_RUN = "-"
 QUESTION_PREVIEW_CHARS = 100
 ANSWER_PREVIEW_CHARS = 300
@@ -226,7 +229,7 @@ def run_answer_evaluation() -> None:
                 )
             )
     finally:
-        flush_tracing()
+        close_resources()
 
     print()
     print(format_summary(summarize_answers(results)))

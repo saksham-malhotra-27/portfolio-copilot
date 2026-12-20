@@ -40,10 +40,10 @@ from portfolio_copilot.constants import (
     USER_ID_KEY,
 )
 from portfolio_copilot.lifecycle import close_resources
-from portfolio_copilot.repositories.checkpoints import get_checkpointer
-from portfolio_copilot.repositories.memory_store import get_memory_store
-from portfolio_copilot.repositories.prices import init_price_tables
-from portfolio_copilot.services.model_selection import build_provider_label
+from portfolio_copilot.repositories.conversations.checkpoints import get_checkpointer
+from portfolio_copilot.repositories.market.prices import init_price_tables
+from portfolio_copilot.repositories.memory.store import get_memory_store
+from portfolio_copilot.services.llm.model_selection import build_provider_label
 
 EXIT_COMMANDS = {"exit", "quit"}
 

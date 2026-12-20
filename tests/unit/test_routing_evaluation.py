@@ -18,8 +18,8 @@ from portfolio_copilot.models.routing import (
     Speaker,
     Turn,
 )
-from portfolio_copilot.services import eval_common
-from portfolio_copilot.services.routing_evaluation import (
+from portfolio_copilot.services.evals import common as eval_common
+from portfolio_copilot.services.evals.routing import (
     OVERALL_LABEL,
     UNREADABLE_LABEL,
     build_case_messages,

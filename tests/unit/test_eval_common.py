@@ -3,7 +3,7 @@
 import pytest
 from pydantic import BaseModel, TypeAdapter
 
-from portfolio_copilot.services import eval_common
+from portfolio_copilot.services.evals import common as eval_common
 
 
 class _Case(BaseModel):
@@ -52,3 +52,15 @@ def test_pacer_waits_only_after_the_first_call(monkeypatch):
 
     assert len(sleeps) == 1
     assert 0 < sleeps[0] <= 5.0
+
+
+def test_run_error_description_is_short_and_one_line():
+    error = RuntimeError("API key expired.\n" + "header: value\n" * 100)
+
+    description = eval_common.describe_run_error(error)
+
+    assert description == "RuntimeError: API key expired."
+    long_error = ValueError("x" * 1000)
+    assert len(eval_common.describe_run_error(long_error)) == (
+        eval_common.MAX_RUN_ERROR_CHARS
+    )

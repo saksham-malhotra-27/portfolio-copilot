@@ -14,8 +14,8 @@ from portfolio_copilot.models.circulars import (
     PreparedSection,
     RawCircular,
 )
-from portfolio_copilot.repositories.circulars import ChunkStore
-from portfolio_copilot.services.chunking import (
+from portfolio_copilot.repositories.circulars.store import ChunkStore
+from portfolio_copilot.services.circulars.chunking import (
     clean_text,
     split_into_sections,
     split_section_into_chunks,

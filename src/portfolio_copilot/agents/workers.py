@@ -30,7 +30,7 @@ from portfolio_copilot.constants import (
     RULES_AGENT_NODE,
     TOOLS_NODE,
 )
-from portfolio_copilot.services.user_memory import (
+from portfolio_copilot.services.memory.profile import (
     format_profile,
     get_user_id,
     load_profile,
