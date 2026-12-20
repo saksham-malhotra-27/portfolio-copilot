@@ -34,7 +34,7 @@ Research only, not financial advice.
 - **Category rankings**: ranks every Direct Growth fund in a SEBI category (from AMFI's daily NAV file) by CAGR, volatility, max drawdown or return per unit of risk, and lists the funds it skipped.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
-- **Choice of LLM**: Gemini or Claude, selected by a flag or a setting.
+- **Choice of LLM**: Gemini, Claude, OpenAI, Grok or any tool-calling model on OpenRouter (beta). `--pick-model` lists only providers with a key set, then that provider's live models, with prices for OpenRouter.
 - **Price cache**: served from Postgres, refreshed when stale, with a fallback when an API fails.
 
 ### SEBI Circular Search
@@ -103,14 +103,14 @@ flowchart LR
 
 ```text
 src/portfolio_copilot/
-├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results
-├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, Langfuse, circular dataset
+├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results, model options
+├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, provider model lists, Langfuse, circular dataset
 ├── repositories/  # Postgres: pools, price cache, circular store, checkpointer
-├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion
+├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion, model selection
 ├── tools/         # LangChain tools the agents call, thin wrappers over services
 ├── agents/        # prompts, supervisor, agent subgraphs, app graph
 ├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval and routing evals
-├── cli/           # terminal chat
+├── cli/           # terminal chat and the model picker
 ├── config.py      # settings grouped by component
 └── constants.py   # values shared across layers
 ```
@@ -124,14 +124,14 @@ Each layer only imports from the layers listed above it, so tools call services,
 ### Prerequisites
 - Python 3.13 and [uv](https://docs.astral.sh/uv/)
 - Docker
-- A Gemini or Anthropic API key
+- An API key for Gemini, Anthropic, OpenAI, xAI or OpenRouter
 - [Ollama](https://ollama.com/) with `nomic-embed-text`, for circular search
 
 ### Installation
 1. **Set environment variables** in `.env`
    ```bash
    DATABASE_URL=postgresql://postgres:postgres@localhost:5432/portfolio
-   GOOGLE_API_KEY=...   # or ANTHROPIC_API_KEY=...
+   GOOGLE_API_KEY=...   # and/or ANTHROPIC_API_KEY, OPENAI_API_KEY, XAI_API_KEY, OPENROUTER_API_KEY
    ```
 
 2. **Start Postgres and install**
@@ -142,7 +142,7 @@ Each layer only imports from the layers listed above it, so tools call services,
 
 3. **Chat**
    ```bash
-   uv run portfolio-copilot   # --provider anthropic | --model NAME | --thread ID
+   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --thread ID
    ```
 
 4. **Ingest and evaluate circulars**
@@ -208,6 +208,9 @@ classDiagram
     +database_url
     +google_api_key
     +anthropic_api_key
+    +openai_api_key
+    +xai_api_key
+    +openrouter_api_key
   }
   class EmbeddingSettings {
     +type: EmbedderType
@@ -273,7 +276,7 @@ classDiagram
 
 ### LLM registry
 
-`create_llm` looks up the provider in `PROVIDERS` instead of branching on it.
+`create_llm` and the model picker look up the provider in `PROVIDERS` instead of branching on it. Each spec carries its own live model list function.
 
 ```mermaid
 classDiagram
@@ -285,11 +288,21 @@ classDiagram
     <<registry>>
     +GOOGLE: ProviderSpec
     +ANTHROPIC: ProviderSpec
+    +OPENAI: ProviderSpec
+    +XAI: ProviderSpec
+    +OPENROUTER: ProviderSpec
   }
   class ProviderSpec {
+    +display_name
     +default_model
     +api_key_setting
+    +list_models(api_key)
+    +is_beta
+  }
+  class pick_model {
+    <<function>>
   }
   create_llm --> PROVIDERS : looks up provider
+  pick_model --> PROVIDERS : lists providers with a key
   PROVIDERS o-- ProviderSpec
 ```

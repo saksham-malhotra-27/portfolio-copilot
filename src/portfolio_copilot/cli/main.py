@@ -1,6 +1,7 @@
 """Command line entry point: pick a model, then chat with the agent in the terminal."""
 
 import argparse
+import sys
 import uuid
 
 from langchain_core.runnables import RunnableConfig
@@ -8,7 +9,12 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
 from portfolio_copilot.agents.graph import ROUTE_KEY, ROUTE_REASON_KEY, build_graph
-from portfolio_copilot.clients.llm import create_llm
+from portfolio_copilot.cli.model_picker import pick_model
+from portfolio_copilot.clients.llm import (
+    MissingApiKeyError,
+    create_llm,
+    resolve_model_name,
+)
 from portfolio_copilot.clients.tracing import (
     SESSION_ID_METADATA_KEY,
     build_tracing_callbacks,
@@ -26,6 +32,7 @@ from portfolio_copilot.constants import (
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.repositories.checkpoints import get_checkpointer
 from portfolio_copilot.repositories.prices import init_price_tables
+from portfolio_copilot.services.model_selection import build_provider_label
 
 EXIT_COMMANDS = {"exit", "quit"}
 RECURSION_LIMIT = 50
@@ -46,6 +53,7 @@ AI_PREFIX = "AI: "
 USER_PROMPT = "\nYou: "
 TOOL_CALL_NOTE = "  [calling {name}]"
 ROUTE_NOTE = "  [route: {route}. {reason}]"
+MODEL_NOTE = "Model: {provider} {model}"
 THREAD_NOTE = "Thread: {thread_id}\n"
 TRACING_NOTE = "Tracing: {base_url}"
 SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
@@ -64,6 +72,11 @@ def _parse_args() -> argparse.Namespace:
         "--model",
         default=settings.llm.model,
         help="Defaults to the provider's default model",
+    )
+    parser.add_argument(
+        "--pick-model",
+        action="store_true",
+        help="Choose a provider with a key, then a model from its live list",
     )
     parser.add_argument(
         "--thread",
@@ -148,7 +161,15 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
 
 def main() -> None:
     args = _parse_args()
-    llm = create_llm(args.provider, args.model)
+    provider, model = args.provider, args.model
+    try:
+        if args.pick_model:
+            provider, model = pick_model()
+        llm = create_llm(provider, model)
+    except MissingApiKeyError as error:
+        sys.exit(str(error))
+    except KeyboardInterrupt:
+        sys.exit()
 
     init_price_tables()
     checkpointer = get_checkpointer()
@@ -158,6 +179,12 @@ def main() -> None:
     config = _build_config(thread_id)
     if is_tracing_enabled():
         print(TRACING_NOTE.format(base_url=get_settings().langfuse_base_url))
+    print(
+        MODEL_NOTE.format(
+            provider=build_provider_label(provider),
+            model=resolve_model_name(provider, model),
+        )
+    )
     print(THREAD_NOTE.format(thread_id=thread_id))
 
     try:

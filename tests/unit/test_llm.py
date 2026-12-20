@@ -3,7 +3,7 @@
 import pytest
 
 from portfolio_copilot.clients import llm as llm_factory
-from portfolio_copilot.clients.llm import PROVIDERS, create_llm
+from portfolio_copilot.clients.llm import PROVIDERS, MissingApiKeyError, create_llm
 from portfolio_copilot.config import LLMProvider, Settings
 
 
@@ -53,10 +53,33 @@ def test_explicit_model_overrides_default(use_settings, captured_init):
 def test_missing_api_key_raises(use_settings, captured_init):
     use_settings(google_api_key="google-test-key", anthropic_api_key=None)
 
-    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+    with pytest.raises(MissingApiKeyError, match="ANTHROPIC_API_KEY"):
         create_llm(LLMProvider.ANTHROPIC)
     assert captured_init == {}  # never tried to build the model
 
 
 def test_every_provider_has_a_spec():
     assert set(PROVIDERS) == set(LLMProvider)
+
+
+@pytest.mark.parametrize(
+    ("provider", "key_setting"),
+    [
+        (LLMProvider.OPENAI, "openai_api_key"),
+        (LLMProvider.XAI, "xai_api_key"),
+        (LLMProvider.OPENROUTER, "openrouter_api_key"),
+    ],
+)
+def test_new_providers_pass_their_key(
+    use_settings, captured_init, provider, key_setting
+):
+    use_settings(**{key_setting: "new-provider-key"})
+
+    create_llm(provider)
+    assert captured_init["model_provider"] == provider.value
+    assert captured_init["api_key"] == "new-provider-key"
+
+
+def test_only_openrouter_is_beta():
+    beta_providers = [provider for provider, spec in PROVIDERS.items() if spec.is_beta]
+    assert beta_providers == [LLMProvider.OPENROUTER]

@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import sys
 import time
 from collections import Counter
 from datetime import datetime
@@ -13,7 +14,11 @@ from langchain_core.messages import AnyMessage
 from langchain_core.runnables import RunnableConfig, RunnableLambda
 
 from portfolio_copilot.agents.supervisor import build_router
-from portfolio_copilot.clients.llm import PROVIDERS, create_llm
+from portfolio_copilot.clients.llm import (
+    MissingApiKeyError,
+    create_llm,
+    resolve_model_name,
+)
 from portfolio_copilot.clients.tracing import (
     SESSION_ID_METADATA_KEY,
     TAGS_METADATA_KEY,
@@ -197,7 +202,7 @@ def run_routing_evaluation() -> None:
         return
 
     run_id = f"{EVAL_NAME}-{datetime.now().strftime(RUN_ID_FORMAT)}"
-    model = args.model or PROVIDERS[args.provider].default_model
+    model = resolve_model_name(args.provider, args.model)
     print(
         TITLE.format(
             case_count=len(cases),
@@ -211,9 +216,12 @@ def run_routing_evaluation() -> None:
         print(TRACING_NOTE.format(run_id=run_id))
 
     try:
-        decide_route = _build_traced_router(
-            create_llm(args.provider, model), run_id, args.interval
-        )
+        llm = create_llm(args.provider, model)
+    except MissingApiKeyError as error:
+        sys.exit(str(error))
+
+    try:
+        decide_route = _build_traced_router(llm, run_id, args.interval)
         results = evaluate_cases(cases, decide_route, args.repeats)
     finally:
         flush_tracing()

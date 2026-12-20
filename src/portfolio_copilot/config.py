@@ -19,6 +19,9 @@ load_dotenv()
 class LLMProvider(StrEnum):
     GOOGLE = "google_genai"
     ANTHROPIC = "anthropic"
+    OPENAI = "openai"
+    XAI = "xai"
+    OPENROUTER = "openrouter"
 
 
 class LLMSettings(BaseModel):
@@ -128,6 +131,9 @@ class Settings(BaseSettings):
     database_url: str
     google_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    xai_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
     # Tracing is off unless both Langfuse keys are set.
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
