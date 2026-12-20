@@ -10,6 +10,7 @@ from portfolio_copilot.services.model_selection import (
     build_provider_label,
     fetch_provider_models,
     filter_models,
+    find_model_by_id,
     list_configured_providers,
 )
 
@@ -32,7 +33,9 @@ CONTEXT_DETAIL = "{context_length:,} ctx"
 PRICE_DETAIL = "${input_price:.2f} in / ${output_price:.2f} out per 1M"
 NO_MATCH_NOTE = "  No models match '{query}'."
 MORE_MODELS_NOTE = "  ...and {hidden_count} more. Type words to narrow the list."
-MODEL_PROMPT = "Model number, words to filter, or Enter for {default_model}: "
+MODEL_PROMPT = (
+    "Model number, exact model id, words to filter, or Enter for {default_model}: "
+)
 
 
 def _read_number(prompt: str, count: int) -> int:
@@ -106,6 +109,10 @@ def _pick_model_id(models: list[ModelOption], default_model: str) -> str:
                 return listed_models[int(answer) - 1].model_id
             print(INVALID_NUMBER_NOTE.format(count=listed_count))
             continue
+
+        exact_model = find_model_by_id(models, answer)
+        if exact_model is not None:
+            return exact_model.model_id
 
         query = answer
         listed_models = filter_models(models, query)

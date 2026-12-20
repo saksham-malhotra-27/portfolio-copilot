@@ -123,3 +123,17 @@ def test_model_line_shows_context_and_price():
 
     assert "1,048,576 ctx" in line
     assert "$0.15 in / $1.25 out per 1M" in line
+
+
+def test_find_model_by_id_ignores_case():
+    assert model_selection.find_model_by_id(MODELS, "OpenAI/GPT-6-Luna") == MODELS[2]
+    assert model_selection.find_model_by_id(MODELS, "openai/gpt") is None
+
+
+def test_picker_exact_id_selects_without_a_number(fake_catalog, answer_with):
+    answer_with("1", "anthropic/claude-haiku-5.5")
+
+    assert model_picker.pick_model() == (
+        LLMProvider.OPENROUTER,
+        "anthropic/claude-haiku-5.5",
+    )

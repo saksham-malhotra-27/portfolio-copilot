@@ -26,6 +26,14 @@ def fetch_provider_models(provider: LLMProvider) -> list[ModelOption]:
     return PROVIDERS[provider].list_models(require_api_key(provider))
 
 
+def find_model_by_id(models: list[ModelOption], model_id: str) -> ModelOption | None:
+    """The model whose id equals model_id, ignoring case, or None."""
+    lowered_id = model_id.lower()
+    return next(
+        (model for model in models if model.model_id.lower() == lowered_id), None
+    )
+
+
 def _build_search_text(model: ModelOption) -> str:
     names = [model.model_id, model.display_name]
     return SEARCH_TEXT_SEPARATOR.join(name for name in names if name).lower()
