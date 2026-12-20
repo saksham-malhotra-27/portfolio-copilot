@@ -4,7 +4,7 @@ import pytest
 from langgraph.store.memory import InMemoryStore
 from pydantic import ValidationError
 
-from portfolio_copilot.models.memory import (
+from portfolio_copilot.models.memory.profile import (
     Holding,
     HoldingKind,
     RiskAppetite,

@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from portfolio_copilot.models.prices import PricePoint, Source
+from portfolio_copilot.models.market.prices import PricePoint, Source
 from portfolio_copilot.services.market import prices as price_service
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 

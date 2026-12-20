@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 
 from portfolio_copilot.config import FundRankingSettings, RagSearchSettings
-from portfolio_copilot.models.circulars import SearchResult
-from portfolio_copilot.models.funds import AmfiScheme, SchemeSearchResult
-from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.models.circulars.documents import SearchResult
+from portfolio_copilot.models.market.funds import AmfiScheme, SchemeSearchResult
+from portfolio_copilot.models.market.prices import PricePoint
 from portfolio_copilot.services.market import fund_ranking
 from portfolio_copilot.tools import market, rules, toolsets
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT

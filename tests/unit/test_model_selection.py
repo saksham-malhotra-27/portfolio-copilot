@@ -3,10 +3,10 @@
 import pytest
 
 from portfolio_copilot.cli import model_picker
-from portfolio_copilot.clients import llm as llm_factory
-from portfolio_copilot.clients.llm import PROVIDERS, MissingApiKeyError
+from portfolio_copilot.clients.llm import chat_models as llm_factory
+from portfolio_copilot.clients.llm.chat_models import PROVIDERS, MissingApiKeyError
 from portfolio_copilot.config import LLMProvider, Settings
-from portfolio_copilot.models.llm import ModelOption
+from portfolio_copilot.models.llm.model_options import ModelOption
 from portfolio_copilot.services.llm import model_selection
 
 MODELS = [

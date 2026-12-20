@@ -10,9 +10,8 @@ from pydantic import ValidationError
 from portfolio_copilot.config import RoutingEvalSettings
 from portfolio_copilot.jobs.evals import common as eval_job_common
 from portfolio_copilot.jobs.evals import routing as routing_job
-from portfolio_copilot.models.routing import (
-    Route,
-    RouteDecision,
+from portfolio_copilot.models.agents.routing import Route, RouteDecision
+from portfolio_copilot.models.evals.routing import (
     RoutingCase,
     RoutingResult,
     Speaker,

@@ -6,7 +6,7 @@ import pandas as pd
 
 from portfolio_copilot.clients.http import get_http_client
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.models.evaluation import MetricSummary, QuestionResult
+from portfolio_copilot.models.evals.retrieval import MetricSummary, QuestionResult
 from portfolio_copilot.repositories.circulars.store import (
     close_chunk_store,
     load_ingested_circular_numbers,

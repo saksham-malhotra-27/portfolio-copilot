@@ -7,7 +7,7 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.store.memory import InMemoryStore
 
-from portfolio_copilot.models.memory import RiskAppetite
+from portfolio_copilot.models.memory.profile import RiskAppetite
 from portfolio_copilot.services.memory.profile import load_profile
 from portfolio_copilot.tools import memory as tools_memory
 from portfolio_copilot.tools.memory import MEMORY_UNAVAILABLE_MESSAGE

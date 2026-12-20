@@ -3,7 +3,7 @@
 import argparse
 import logging
 
-from portfolio_copilot.clients.llm import resolve_model_name
+from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.jobs.evals.common import (
@@ -18,7 +18,7 @@ from portfolio_copilot.jobs.evals.common import (
     load_case_file,
 )
 from portfolio_copilot.lifecycle import close_resources
-from portfolio_copilot.models.memory_evaluation import MemoryResult, MemorySummary
+from portfolio_copilot.models.evals.memory import MemoryResult, MemorySummary
 from portfolio_copilot.services.evals.common import Pacer, select_cases
 from portfolio_copilot.services.evals.memory import (
     evaluate_memory_case,

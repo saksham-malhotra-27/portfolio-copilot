@@ -5,7 +5,11 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 
 from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_RETURN
-from portfolio_copilot.models.prices import Cashflow, PricePoint, RollingReturnsSummary
+from portfolio_copilot.models.market.prices import (
+    Cashflow,
+    PricePoint,
+    RollingReturnsSummary,
+)
 
 # Excel's XIRR convention.
 XIRR_DAYS_PER_YEAR = 365.0

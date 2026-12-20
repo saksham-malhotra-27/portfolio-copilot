@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from portfolio_copilot.models.reports import PerformanceReport, RankMetric
+from portfolio_copilot.models.market.reports import PerformanceReport, RankMetric
 
 RATIO_DECIMALS = 2
 

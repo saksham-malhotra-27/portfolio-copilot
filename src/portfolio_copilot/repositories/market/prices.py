@@ -3,7 +3,7 @@
 from psycopg.rows import class_row
 
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.models.prices import PricePoint, Source
+from portfolio_copilot.models.market.prices import PricePoint, Source
 from portfolio_copilot.repositories.pool import get_pool
 
 # CREATE TABLE IF NOT EXISTS never alters a table, so a new Source needs a migration.

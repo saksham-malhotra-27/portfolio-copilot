@@ -2,7 +2,7 @@
 
 from pydantic import TypeAdapter
 
-from portfolio_copilot.models.answer_evaluation import (
+from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     AnswerResult,
     AnswerSummary,

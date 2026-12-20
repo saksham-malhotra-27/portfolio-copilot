@@ -4,7 +4,7 @@ import httpx
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from portfolio_copilot.clients.http import get_http_client
-from portfolio_copilot.models.llm import ModelOption
+from portfolio_copilot.models.llm.model_options import ModelOption
 
 OPENAI_MODELS_URL = "https://api.openai.com/v1/models"
 XAI_MODELS_URL = "https://api.x.ai/v1/models"

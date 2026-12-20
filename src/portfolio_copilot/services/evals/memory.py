@@ -2,13 +2,13 @@
 
 from pydantic import TypeAdapter
 
-from portfolio_copilot.models.memory import Holding, UserProfile
-from portfolio_copilot.models.memory_evaluation import (
+from portfolio_copilot.models.evals.memory import (
     ExpectedProfile,
     MemoryCase,
     MemoryResult,
     MemorySummary,
 )
+from portfolio_copilot.models.memory.profile import Holding, UserProfile
 from portfolio_copilot.services.evals.common import (
     describe_run_error,
     parse_cases,

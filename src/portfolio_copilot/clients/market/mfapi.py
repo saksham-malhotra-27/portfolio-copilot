@@ -7,8 +7,8 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from portfolio_copilot.clients.http import get_http_client
-from portfolio_copilot.models.funds import SchemeSearchResult
-from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.models.market.funds import SchemeSearchResult
+from portfolio_copilot.models.market.prices import PricePoint
 
 BASE_URL = "https://api.mfapi.in/mf"
 API_DATE_FORMAT = "%d-%m-%Y"

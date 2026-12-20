@@ -6,8 +6,8 @@ import httpx
 import pytest
 from tenacity import wait_none
 
-from portfolio_copilot.clients import embeddings
-from portfolio_copilot.clients.embeddings import (
+from portfolio_copilot.clients.llm import embeddings
+from portfolio_copilot.clients.llm.embeddings import (
     NOMIC_DOCUMENT_PREFIX,
     NOMIC_QUERY_PREFIX,
     GeminiEmbedder,

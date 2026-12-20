@@ -8,13 +8,13 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
 from portfolio_copilot.agents.supervisor import PARSED_KEY
-from portfolio_copilot.models.answer_evaluation import (
+from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     CheckName,
     CheckResult,
     CheckStatus,
 )
-from portfolio_copilot.models.eval_runs import TurnRecord
+from portfolio_copilot.models.evals.runs import TurnRecord
 from portfolio_copilot.services.evals.answer_checks import AnswerCheck
 from portfolio_copilot.tools.rules import search_sebi_circulars
 

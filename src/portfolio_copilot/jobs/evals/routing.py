@@ -10,7 +10,7 @@ from langchain_core.messages import AnyMessage
 from langchain_core.runnables import RunnableLambda
 
 from portfolio_copilot.agents.supervisor import build_router
-from portfolio_copilot.clients.llm import resolve_model_name
+from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.jobs.evals.common import (
@@ -23,12 +23,8 @@ from portfolio_copilot.jobs.evals.common import (
     load_case_file,
 )
 from portfolio_copilot.lifecycle import close_resources
-from portfolio_copilot.models.routing import (
-    Route,
-    RouteDecision,
-    RoutingResult,
-    RoutingSummary,
-)
+from portfolio_copilot.models.agents.routing import Route, RouteDecision
+from portfolio_copilot.models.evals.routing import RoutingResult, RoutingSummary
 from portfolio_copilot.services.evals.common import Pacer
 from portfolio_copilot.services.evals.routing import (
     UNREADABLE_LABEL,

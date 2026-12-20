@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from itertools import pairwise
 
 from portfolio_copilot.constants import MIN_PRICES_FOR_RETURN, MIN_PRICES_FOR_VOLATILITY
-from portfolio_copilot.models.prices import DrawdownResult, PricePoint
+from portfolio_copilot.models.market.prices import DrawdownResult, PricePoint
 
 TRADING_DAYS_PER_YEAR = 252
 

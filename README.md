@@ -106,8 +106,19 @@ flowchart LR
 
 ```text
 src/portfolio_copilot/
-├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results, model options, user profile
-├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, provider model lists, Langfuse, circular dataset
+├── models/        # pydantic models, by context
+│   ├── market/         # prices, funds, tool reports
+│   ├── circulars/      # circulars, sections, chunks, search results
+│   ├── memory/         # user profile
+│   ├── llm/            # model options for the picker
+│   ├── agents/         # routing decisions
+│   └── evals/          # eval cases, turn records, results and summaries
+├── clients/       # outside systems, by context
+│   ├── market/         # mfapi.in, Yahoo, AMFI
+│   ├── circulars/      # circular dataset source
+│   ├── llm/            # chat models, embeddings, provider model lists
+│   ├── http.py         # shared HTTP client
+│   └── tracing.py      # Langfuse
 ├── repositories/  # Postgres, by context
 │   ├── market/         # price cache
 │   ├── circulars/      # circular schema and chunk store
@@ -199,7 +210,7 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDD
 |---|---|
 | Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `services/market/ranking.py` |
 | Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
-| Registry | `PROVIDERS` in `clients/llm.py`, `AGENT_SPECS` in `agents/workers.py`, `ROUTE_PLANS` in `agents/supervisor.py` |
+| Registry | `PROVIDERS` in `clients/llm/chat_models.py`, `AGENT_SPECS` in `agents/workers.py`, `ROUTE_PLANS` in `agents/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |
 | Composition | `Settings` built from one settings group per component |
 | Lazy singleton | `@cache` on `get_settings`, `get_embedder`, `get_circular_pool` |

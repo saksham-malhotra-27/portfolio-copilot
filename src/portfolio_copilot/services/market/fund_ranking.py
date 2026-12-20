@@ -2,10 +2,10 @@
 
 from concurrent.futures import ThreadPoolExecutor
 
-from portfolio_copilot.clients.mfapi import FETCH_ERRORS
+from portfolio_copilot.clients.market.mfapi import FETCH_ERRORS
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.models.funds import AmfiScheme
-from portfolio_copilot.models.reports import (
+from portfolio_copilot.models.market.funds import AmfiScheme
+from portfolio_copilot.models.market.reports import (
     FundRanking,
     PerformanceReport,
     RankedFund,

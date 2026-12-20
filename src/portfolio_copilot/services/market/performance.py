@@ -4,8 +4,11 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 
 from portfolio_copilot.constants import DAYS_PER_YEAR, MIN_PRICES_FOR_VOLATILITY
-from portfolio_copilot.models.prices import PricePoint
-from portfolio_copilot.models.reports import PerformanceReport, RollingReturnsReport
+from portfolio_copilot.models.market.prices import PricePoint
+from portfolio_copilot.models.market.reports import (
+    PerformanceReport,
+    RollingReturnsReport,
+)
 from portfolio_copilot.services.market.returns import (
     absolute_return,
     cagr,

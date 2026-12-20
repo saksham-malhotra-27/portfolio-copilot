@@ -5,7 +5,7 @@ from typing import Annotated
 from langchain_core.tools import tool
 
 from portfolio_copilot.constants import JSON_DUMP_MODE
-from portfolio_copilot.models.reports import RankMetric
+from portfolio_copilot.models.market.reports import RankMetric
 from portfolio_copilot.services.market.fund_ranking import rank_funds_in_category
 from portfolio_copilot.services.market.performance import (
     build_performance_report,

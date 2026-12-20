@@ -5,9 +5,9 @@ import logging
 from collections.abc import Iterable
 from datetime import date
 
-from portfolio_copilot.clients.circular_sources import DocumentSource
-from portfolio_copilot.clients.embeddings import Embedder
-from portfolio_copilot.models.circulars import (
+from portfolio_copilot.clients.circulars.sources import DocumentSource
+from portfolio_copilot.clients.llm.embeddings import Embedder
+from portfolio_copilot.models.circulars.documents import (
     DocumentRecord,
     EmbeddedChunk,
     IngestSummary,

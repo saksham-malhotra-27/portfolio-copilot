@@ -16,7 +16,7 @@ from portfolio_copilot.agents.graph import (
 )
 from portfolio_copilot.cli.memory_commands import forget_memory, show_memory
 from portfolio_copilot.cli.model_picker import pick_model
-from portfolio_copilot.clients.llm import (
+from portfolio_copilot.clients.llm.chat_models import (
     MissingApiKeyError,
     create_llm,
     resolve_model_name,

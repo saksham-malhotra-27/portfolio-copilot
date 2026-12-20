@@ -10,14 +10,14 @@ from langchain_core.messages import AIMessage
 
 from portfolio_copilot.jobs.evals import answers as answers_job
 from portfolio_copilot.jobs.evals import memory as memory_job
-from portfolio_copilot.models.answer_evaluation import (
+from portfolio_copilot.models.agents.routing import Route, RouteDecision
+from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     AnswerExpectation,
     CheckName,
 )
-from portfolio_copilot.models.memory_evaluation import MemoryCase, MemoryStep
-from portfolio_copilot.models.prices import PricePoint
-from portfolio_copilot.models.routing import Route, RouteDecision
+from portfolio_copilot.models.evals.memory import MemoryCase, MemoryStep
+from portfolio_copilot.models.market.prices import PricePoint
 from portfolio_copilot.services.evals import answers as answer_evaluation
 from portfolio_copilot.services.evals import memory as memory_evaluation
 from portfolio_copilot.services.evals.answer_checks import CODE_CHECKS

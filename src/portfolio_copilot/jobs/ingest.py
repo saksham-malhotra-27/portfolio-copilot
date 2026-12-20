@@ -3,9 +3,9 @@
 import argparse
 import logging
 
-from portfolio_copilot.clients.circular_sources import get_source
-from portfolio_copilot.clients.embeddings import get_embedder
+from portfolio_copilot.clients.circulars.sources import get_source
 from portfolio_copilot.clients.http import get_http_client
+from portfolio_copilot.clients.llm.embeddings import get_embedder
 from portfolio_copilot.repositories.circulars.store import (
     close_chunk_store,
     get_chunk_store,

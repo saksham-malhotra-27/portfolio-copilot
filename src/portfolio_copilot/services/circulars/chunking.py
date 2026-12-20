@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-from portfolio_copilot.models.circulars import Chunk, Section
+from portfolio_copilot.models.circulars.documents import Chunk, Section
 
 DEFAULT_CHUNK_MAX_WORDS = 300
 DEFAULT_CHUNK_OVERLAP_WORDS = 50

@@ -5,7 +5,7 @@ import math
 import yfinance as yf
 
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.models.market.prices import PricePoint
 
 HISTORY_PERIOD = "5y"
 CLOSE_COLUMN = "Close"

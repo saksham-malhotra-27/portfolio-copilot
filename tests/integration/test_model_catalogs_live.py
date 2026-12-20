@@ -3,7 +3,7 @@
 import pytest
 from pydantic import SecretStr
 
-from portfolio_copilot.clients import model_catalogs
+from portfolio_copilot.clients.llm import model_catalogs
 from portfolio_copilot.config import get_settings
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]

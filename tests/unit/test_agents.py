@@ -15,7 +15,7 @@ from portfolio_copilot.agents.workers import (
     select_conversation,
 )
 from portfolio_copilot.constants import ANALYSIS_AGENT_NODE, RULES_AGENT_NODE
-from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.models.market.prices import PricePoint
 from portfolio_copilot.tools import market
 from portfolio_copilot.tools.toolsets import (
     MARKET_TOOLS,

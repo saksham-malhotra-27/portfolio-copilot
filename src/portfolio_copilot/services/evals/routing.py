@@ -6,8 +6,8 @@ from collections.abc import Callable, Iterable
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from pydantic import TypeAdapter
 
-from portfolio_copilot.models.routing import (
-    RouteDecision,
+from portfolio_copilot.models.agents.routing import RouteDecision
+from portfolio_copilot.models.evals.routing import (
     RoutingCase,
     RoutingResult,
     RoutingSummary,

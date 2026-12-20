@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 
 from portfolio_copilot.clients.http import get_http_client
-from portfolio_copilot.models.funds import AmfiScheme
+from portfolio_copilot.models.market.funds import AmfiScheme
 
 AMFI_NAV_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
 FIELD_SEPARATOR = ";"

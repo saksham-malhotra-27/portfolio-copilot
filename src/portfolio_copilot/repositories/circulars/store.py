@@ -10,7 +10,7 @@ from psycopg.rows import class_row
 from psycopg_pool import ConnectionPool
 
 from portfolio_copilot.constants import ChunkStoreType
-from portfolio_copilot.models.circulars import (
+from portfolio_copilot.models.circulars.documents import (
     DocumentRecord,
     PreparedSection,
     SearchResult,

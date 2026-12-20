@@ -3,7 +3,7 @@
 import pytest
 from pydantic import SecretStr
 
-from portfolio_copilot.clients import model_catalogs
+from portfolio_copilot.clients.llm import model_catalogs
 
 API_KEY = SecretStr("test-key")
 

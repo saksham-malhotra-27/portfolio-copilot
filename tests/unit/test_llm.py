@@ -2,8 +2,12 @@
 
 import pytest
 
-from portfolio_copilot.clients import llm as llm_factory
-from portfolio_copilot.clients.llm import PROVIDERS, MissingApiKeyError, create_llm
+from portfolio_copilot.clients.llm import chat_models as llm_factory
+from portfolio_copilot.clients.llm.chat_models import (
+    PROVIDERS,
+    MissingApiKeyError,
+    create_llm,
+)
 from portfolio_copilot.config import LLMProvider, Settings
 
 

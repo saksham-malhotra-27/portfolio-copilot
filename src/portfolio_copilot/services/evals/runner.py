@@ -25,8 +25,8 @@ from portfolio_copilot.constants import (
     THREAD_ID_KEY,
     USER_ID_KEY,
 )
-from portfolio_copilot.models.eval_runs import ToolCallRecord, TurnRecord
-from portfolio_copilot.models.memory import UserProfile
+from portfolio_copilot.models.evals.runs import ToolCallRecord, TurnRecord
+from portfolio_copilot.models.memory.profile import UserProfile
 from portfolio_copilot.services.memory.profile import load_profile
 
 TOOL_NAME_KEY = "name"

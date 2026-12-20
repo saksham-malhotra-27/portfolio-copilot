@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import pytest
 
-from portfolio_copilot.models.circulars import Section
+from portfolio_copilot.models.circulars.documents import Section
 from portfolio_copilot.services.circulars.chunking import (
     clean_text,
     split_into_sections,

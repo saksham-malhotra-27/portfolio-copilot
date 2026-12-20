@@ -5,8 +5,8 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from portfolio_copilot.clients import circular_sources
-from portfolio_copilot.clients.circular_sources import ParquetCircularSource
+from portfolio_copilot.clients.circulars import sources as circular_sources
+from portfolio_copilot.clients.circulars.sources import ParquetCircularSource
 from portfolio_copilot.config import SourceSettings
 from portfolio_copilot.constants import DocumentSourceType
 

@@ -7,7 +7,7 @@ from langgraph.store.base import BaseStore
 
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.constants import CONFIGURABLE_KEY, JSON_DUMP_MODE, USER_ID_KEY
-from portfolio_copilot.models.memory import Holding, RiskAppetite, UserProfile
+from portfolio_copilot.models.memory.profile import Holding, RiskAppetite, UserProfile
 
 # Profiles live at ("users", user_id) under the key "profile".
 PROFILE_NAMESPACE_ROOT = "users"

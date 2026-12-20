@@ -4,7 +4,7 @@ from enum import StrEnum, auto
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from portfolio_copilot.models.eval_runs import TurnRecord
+from portfolio_copilot.models.evals.runs import TurnRecord
 
 
 class CheckName(StrEnum):

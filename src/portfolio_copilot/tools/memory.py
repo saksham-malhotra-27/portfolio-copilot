@@ -9,7 +9,7 @@ from langgraph.prebuilt import ToolRuntime
 from langgraph.store.base import BaseStore
 
 from portfolio_copilot.constants import JSON_DUMP_MODE
-from portfolio_copilot.models.memory import (
+from portfolio_copilot.models.memory.profile import (
     Holding,
     HoldingKind,
     RiskAppetite,

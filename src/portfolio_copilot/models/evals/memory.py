@@ -2,8 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from portfolio_copilot.models.eval_runs import TurnRecord
-from portfolio_copilot.models.memory import RiskAppetite, UserProfile
+from portfolio_copilot.models.evals.runs import TurnRecord
+from portfolio_copilot.models.memory.profile import RiskAppetite, UserProfile
 
 
 class MemoryStep(BaseModel):

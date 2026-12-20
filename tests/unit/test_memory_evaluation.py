@@ -1,12 +1,12 @@
 """Unit tests for comparing a saved profile with the expected one."""
 
-from portfolio_copilot.models.memory import (
+from portfolio_copilot.models.evals.memory import ExpectedProfile
+from portfolio_copilot.models.memory.profile import (
     Holding,
     HoldingKind,
     RiskAppetite,
     UserProfile,
 )
-from portfolio_copilot.models.memory_evaluation import ExpectedProfile
 from portfolio_copilot.services.evals.memory import check_recall, compare_profile
 
 PROFILE = UserProfile(

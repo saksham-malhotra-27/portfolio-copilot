@@ -1,7 +1,7 @@
 """Search stored circular chunks by meaning."""
 
-from portfolio_copilot.clients.embeddings import get_embedder
-from portfolio_copilot.models.circulars import SearchResult
+from portfolio_copilot.clients.llm.embeddings import get_embedder
+from portfolio_copilot.models.circulars.documents import SearchResult
 from portfolio_copilot.repositories.circulars.store import find_nearest_chunks
 
 DEFAULT_SEARCH_LIMIT = 10

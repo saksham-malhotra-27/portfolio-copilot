@@ -3,10 +3,13 @@
 from datetime import timedelta
 from functools import cache
 
-from portfolio_copilot.clients import mfapi
-from portfolio_copilot.clients.amfi import fetch_amfi_schemes, normalize_category_name
+from portfolio_copilot.clients.market import mfapi
+from portfolio_copilot.clients.market.amfi import (
+    fetch_amfi_schemes,
+    normalize_category_name,
+)
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.models.funds import AmfiScheme, SchemeSearchResult
+from portfolio_copilot.models.market.funds import AmfiScheme, SchemeSearchResult
 
 
 def search_schemes(query: str, limit: int) -> list[SchemeSearchResult]:

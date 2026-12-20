@@ -9,7 +9,7 @@ import yaml
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 
-from portfolio_copilot.clients.llm import MissingApiKeyError, create_llm
+from portfolio_copilot.clients.llm.chat_models import MissingApiKeyError, create_llm
 from portfolio_copilot.clients.tracing import (
     SESSION_ID_METADATA_KEY,
     TAGS_METADATA_KEY,

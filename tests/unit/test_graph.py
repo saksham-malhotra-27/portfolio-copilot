@@ -12,7 +12,7 @@ from pydantic import Field
 from portfolio_copilot.agents.graph import build_graph, build_next_nodes
 from portfolio_copilot.agents.prompts import FIRST_QUESTION, OUT_OF_SCOPE_REPLY
 from portfolio_copilot.agents.supervisor import FALLBACK_REASON, Route, RouteDecision
-from portfolio_copilot.models.prices import PricePoint
+from portfolio_copilot.models.market.prices import PricePoint
 from portfolio_copilot.tools import market
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 from tests.fakes import FakeToolModel

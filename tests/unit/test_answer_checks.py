@@ -4,13 +4,13 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.runnables import RunnableLambda
 from pydantic import Field
 
-from portfolio_copilot.models.answer_evaluation import (
+from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     AnswerExpectation,
     CheckName,
     CheckStatus,
 )
-from portfolio_copilot.models.eval_runs import ToolCallRecord, TurnRecord
+from portfolio_copilot.models.evals.runs import ToolCallRecord, TurnRecord
 from portfolio_copilot.services.evals import answer_checks
 from portfolio_copilot.services.evals.answer_judge import (
     JudgeVerdict,

@@ -1,8 +1,12 @@
 """Which providers the user can pick and which models each one offers."""
 
-from portfolio_copilot.clients.llm import PROVIDERS, get_api_key, require_api_key
+from portfolio_copilot.clients.llm.chat_models import (
+    PROVIDERS,
+    get_api_key,
+    require_api_key,
+)
 from portfolio_copilot.config import LLMProvider
-from portfolio_copilot.models.llm import ModelOption
+from portfolio_copilot.models.llm.model_options import ModelOption
 
 BETA_LABEL_TEMPLATE = "{name} (beta)"
 SEARCH_TEXT_SEPARATOR = " "

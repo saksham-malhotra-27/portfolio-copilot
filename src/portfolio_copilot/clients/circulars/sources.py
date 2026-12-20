@@ -8,7 +8,7 @@ import pandas as pd
 
 from portfolio_copilot.config import SourceSettings, get_settings
 from portfolio_copilot.constants import DocumentSourceType
-from portfolio_copilot.models.circulars import RawCircular
+from portfolio_copilot.models.circulars.documents import RawCircular
 
 SUBJECT_COLUMN = "subject"
 DEPARTMENT_COLUMN = "issuing_department"

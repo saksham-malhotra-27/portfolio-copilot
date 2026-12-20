@@ -2,7 +2,7 @@
 
 import pytest
 
-from portfolio_copilot.clients import yahoo
+from portfolio_copilot.clients.market import yahoo
 from portfolio_copilot.services.market import prices as price_service
 from portfolio_copilot.services.market.prices import get_stock_history
 

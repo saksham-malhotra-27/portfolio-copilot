@@ -2,8 +2,8 @@
 
 from collections.abc import Callable
 
-from portfolio_copilot.clients import mfapi, yahoo
-from portfolio_copilot.models.prices import PricePoint, Source
+from portfolio_copilot.clients.market import mfapi, yahoo
+from portfolio_copilot.models.market.prices import PricePoint, Source
 from portfolio_copilot.repositories.market.prices import (
     is_fresh,
     load_prices,

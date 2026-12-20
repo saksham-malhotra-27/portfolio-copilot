@@ -7,9 +7,9 @@ from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from pydantic import SecretStr
 
-from portfolio_copilot.clients import model_catalogs
+from portfolio_copilot.clients.llm import model_catalogs
 from portfolio_copilot.config import LLMProvider, get_settings
-from portfolio_copilot.models.llm import ModelOption
+from portfolio_copilot.models.llm.model_options import ModelOption
 
 MISSING_KEY_MESSAGE = "Set {env_name} in .env to use {provider}, then rerun."
 

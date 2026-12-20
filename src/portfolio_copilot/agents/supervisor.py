@@ -13,7 +13,7 @@ from portfolio_copilot.constants import (
     OUT_OF_SCOPE_NODE,
     RULES_AGENT_NODE,
 )
-from portfolio_copilot.models.routing import Route, RouteDecision
+from portfolio_copilot.models.agents.routing import Route, RouteDecision
 
 PARSED_KEY = "parsed"
 

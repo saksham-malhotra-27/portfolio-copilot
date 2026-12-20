@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from portfolio_copilot.models.memory import Holding, HoldingKind, UserProfile
+from portfolio_copilot.models.memory.profile import Holding, HoldingKind, UserProfile
 from portfolio_copilot.repositories.memory.store import get_memory_store
 from portfolio_copilot.services.memory.profile import (
     clear_profile,

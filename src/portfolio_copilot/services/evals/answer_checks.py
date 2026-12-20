@@ -5,13 +5,13 @@ from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any, Protocol
 
-from portfolio_copilot.models.answer_evaluation import (
+from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     CheckName,
     CheckResult,
     CheckStatus,
 )
-from portfolio_copilot.models.eval_runs import TurnRecord
+from portfolio_copilot.models.evals.runs import TurnRecord
 from portfolio_copilot.tools.rules import search_sebi_circulars
 
 # A percentage figure such as 12.3%, -4 % or 1,250.5%.
