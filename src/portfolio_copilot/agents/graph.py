@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -43,6 +44,14 @@ class CopilotState(MessagesState):
     route_reason: str
     # Agents still to run this turn, in order.
     pending_agents: list[str]
+
+
+def get_pending_question(app: CompiledStateGraph, config: RunnableConfig) -> str | None:
+    """The question the thread is paused on, or None if it isn't waiting for the user."""
+    for task in app.get_state(config).tasks:
+        for interrupt_item in task.interrupts:
+            return interrupt_item.value[QUESTION_KEY]
+    return None
 
 
 def build_next_nodes(plans: list[list[str]]) -> dict[str, tuple[str, ...]]:

@@ -45,6 +45,8 @@ Research only, not financial advice.
 - **Incremental ingestion**: unchanged circulars are skipped by content hash.
 - **Retrieval evaluation**: hit rate and MRR on a golden question set.
 - **Routing evaluation**: accuracy, false refusals and a confusion table for the supervisor on labelled cases in `evals/routing_cases.yaml`.
+- **Answer evaluation**: real turns on `evals/answer_cases.yaml`, scored by code checks (right tools called, every percentage traceable to a tool output, cited circulars actually returned, every named fund covered) and a separate judge model for no advice and grounding.
+- **Memory evaluation**: scripted multi-thread conversations in `evals/memory_cases.yaml`, checking what gets saved, updated, removed and recalled, and that research questions save nothing.
 - **Tracing**: optional self-hosted Langfuse, one session per conversation thread.
 
 ---
@@ -110,7 +112,7 @@ src/portfolio_copilot/
 ├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion, model selection, user memory
 ├── tools/         # LangChain tools the agents call, thin wrappers over services, including memory tools
 ├── agents/        # prompts, supervisor, agent subgraphs, app graph
-├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval and routing evals
+├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval, routing, answer and memory evals
 ├── cli/           # terminal chat, the model picker and memory commands
 ├── config.py      # settings grouped by component
 └── constants.py   # values shared across layers
@@ -156,6 +158,8 @@ Each layer only imports from the layers listed above it, so tools call services,
    **Evaluate routing** (calls the LLM once per case, so it runs locally and never in CI)
    ```bash
    uv run evaluate-routing   # --tag multi-part | --repeats 3 | --interval 5 | --provider anthropic
+   uv run evaluate-answers   # --tag rules | --limit 5 | --judge-provider openrouter --judge-model NAME
+   uv run evaluate-memory    # --tag recall | --limit 3 | --interval 5
    ```
 
 5. **Test**

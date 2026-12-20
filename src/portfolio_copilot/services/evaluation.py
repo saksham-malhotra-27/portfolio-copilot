@@ -12,6 +12,9 @@ from portfolio_copilot.models.evaluation import (
     MetricSummary,
     QuestionResult,
 )
+from portfolio_copilot.services.eval_common import OVERALL_LABEL, summarize_by_group
+
+__all__ = ["OVERALL_LABEL"]
 
 HIT_CUTOFFS = (5, 10)
 
@@ -19,8 +22,6 @@ QUERY_COLUMN = "query"
 RELEVANT_CIRCULARS_COLUMN = "relevant_circulars"
 ABSTAIN_COLUMN = "abstain"
 TASK_TYPE_COLUMN = "task_type"
-
-OVERALL_LABEL = "overall"
 
 
 class Retriever(Protocol):
@@ -112,15 +113,11 @@ def summarize_results(
     results: list[QuestionResult], cutoffs: tuple[int, ...] = HIT_CUTOFFS
 ) -> list[MetricSummary]:
     """Metrics for all questions first, then for each task type."""
-    if not results:
-        return []
-    results_by_task_type: dict[str, list[QuestionResult]] = {}
-    for result in results:
-        results_by_task_type.setdefault(result.question.task_type, []).append(result)
-    return [_summarize_group(OVERALL_LABEL, results, cutoffs)] + [
-        _summarize_group(task_type, group_results, cutoffs)
-        for task_type, group_results in sorted(results_by_task_type.items())
-    ]
+    return summarize_by_group(
+        results,
+        lambda result: [result.question.task_type],
+        lambda label, group_results: _summarize_group(label, group_results, cutoffs),
+    )
 
 
 def _summarize_group(

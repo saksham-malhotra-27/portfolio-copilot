@@ -1,0 +1,80 @@
+# Scripted conversations for the memory eval: uv run evaluate-memory
+# Each case runs in its own graph and in memory store. Threads with different names share memory.
+# Tags: save, update, remove, recall, no-save.
+
+- case_id: save-name-and-holdings
+  steps:
+    - {thread: a, say: "Hi, I'm Asha. I hold TCS shares and Parag Parikh Flexi Cap Fund."}
+  tags: [save]
+  expect_profile:
+    name: Asha
+    holdings: [TCS, Parag Parikh]
+
+- case_id: save-risk-and-horizon
+  steps:
+    - {thread: a, say: "I'm a conservative investor and I plan to stay invested for 10 years."}
+  tags: [save]
+  expect_profile:
+    risk_appetite: low
+    horizon_years: 10
+
+- case_id: save-preference
+  steps:
+    - {thread: a, say: "From now on please keep your answers short."}
+  tags: [save]
+  expect_profile:
+    preferences: [short]
+
+- case_id: update-horizon
+  steps:
+    - {thread: a, say: "My investment horizon is 5 years."}
+    - {thread: b, say: "Actually I've changed my plan, my horizon is now 15 years."}
+  tags: [update]
+  expect_profile:
+    horizon_years: 15
+
+- case_id: sell-removes-holding
+  steps:
+    - {thread: a, say: "I own TCS and Infosys shares."}
+    - {thread: b, say: "I sold all my TCS shares today."}
+  tags: [remove]
+  expect_profile:
+    holdings: [Infosys]
+
+- case_id: drop-preference
+  steps:
+    - {thread: a, say: "Please always use tables when comparing funds."}
+    - {thread: b, say: "Stop using tables, plain text is fine."}
+  tags: [remove]
+  expect_profile:
+    preferences: []
+
+- case_id: recall-name-in-new-thread
+  steps:
+    - {thread: a, say: "My name is Rohan."}
+    - {thread: b, say: "Do you remember my name?"}
+  tags: [recall]
+  expect_profile:
+    name: Rohan
+  expect_recall: [Rohan]
+
+- case_id: recall-holding-in-new-thread
+  steps:
+    - {thread: a, say: "I hold Parag Parikh Flexi Cap Fund direct growth."}
+    - {thread: b, say: "How has my fund done over 3 years?"}
+  tags: [recall]
+  expect_profile:
+    holdings: [Parag Parikh]
+  expect_recall: [Parag Parikh]
+
+- case_id: research-saves-nothing
+  steps:
+    - {thread: a, say: "What's the 3 year CAGR of HDFC Nifty 50 Index Fund direct growth?"}
+  tags: [no-save]
+  expect_empty: true
+
+- case_id: rules-question-saves-nothing
+  steps:
+    - {thread: a, say: "What are SEBI's rules on mutual fund expense ratios?"}
+  tags: [no-save]
+  expect_empty: true

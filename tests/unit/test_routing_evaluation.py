@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import ValidationError
 
 from portfolio_copilot.config import RoutingEvalSettings
+from portfolio_copilot.jobs.evals import common as eval_job_common
 from portfolio_copilot.jobs.evals import routing as routing_job
 from portfolio_copilot.models.routing import (
     Route,
@@ -17,6 +18,7 @@ from portfolio_copilot.models.routing import (
     Speaker,
     Turn,
 )
+from portfolio_copilot.services import eval_common
 from portfolio_copilot.services.routing_evaluation import (
     OVERALL_LABEL,
     UNREADABLE_LABEL,
@@ -214,8 +216,8 @@ def test_report_shows_misses_with_reasons():
 
 def test_router_waits_between_calls_not_before_the_first(monkeypatch):
     sleeps = []
-    monkeypatch.setattr(routing_job.time, "sleep", sleeps.append)
-    monkeypatch.setattr(routing_job, "build_tracing_callbacks", list)
+    monkeypatch.setattr(eval_common.time, "sleep", sleeps.append)
+    monkeypatch.setattr(eval_job_common, "build_tracing_callbacks", list)
     llm = FakeToolModel(
         messages=iter([]),
         route_decisions=cycle([_decide(Route.ANALYSIS)]),

@@ -2,39 +2,33 @@
 
 import argparse
 import logging
-import sys
-import time
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
-import yaml
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage
-from langchain_core.runnables import RunnableConfig, RunnableLambda
+from langchain_core.runnables import RunnableLambda
 
 from portfolio_copilot.agents.supervisor import build_router
-from portfolio_copilot.clients.llm import (
-    MissingApiKeyError,
-    create_llm,
-    resolve_model_name,
+from portfolio_copilot.clients.llm import resolve_model_name
+from portfolio_copilot.clients.tracing import flush_tracing, is_tracing_enabled
+from portfolio_copilot.config import get_settings
+from portfolio_copilot.jobs.evals.common import (
+    NO_CASES_NOTE,
+    TRACING_NOTE,
+    add_model_arguments,
+    build_run_id,
+    build_tracing_config,
+    create_llm_or_exit,
+    load_case_file,
 )
-from portfolio_copilot.clients.tracing import (
-    SESSION_ID_METADATA_KEY,
-    TAGS_METADATA_KEY,
-    TRACE_NAME_METADATA_KEY,
-    build_tracing_callbacks,
-    flush_tracing,
-    is_tracing_enabled,
-)
-from portfolio_copilot.config import LLMProvider, get_settings
-from portfolio_copilot.constants import CALLBACKS_KEY, METADATA_KEY
 from portfolio_copilot.models.routing import (
     Route,
     RouteDecision,
     RoutingResult,
     RoutingSummary,
 )
+from portfolio_copilot.services.eval_common import Pacer
 from portfolio_copilot.services.routing_evaluation import (
     UNREADABLE_LABEL,
     RouteDecider,
@@ -47,8 +41,6 @@ from portfolio_copilot.services.routing_evaluation import (
 )
 
 EVAL_NAME = "routing-eval"
-RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
-CASES_FILE_ENCODING = "utf-8"
 
 LABEL_WIDTH = 16
 COUNT_WIDTH = 7
@@ -65,13 +57,11 @@ TITLE = (
     "Routing eval: {case_count} cases, {repeats} run(s) each, {provider} {model}, "
     "{interval}s between calls"
 )
-TRACING_NOTE = "Langfuse session: {run_id}"
 CONFUSION_TITLE = "Expected route (rows) vs chosen route (columns):"
 MISSES_TITLE = "Misses:"
 MISS_NOTE = "  [{case_id}] {question}\n    accepted {accepted}"
 DECISION_NOTE = "    got {route}: {reason}"
 UNREADABLE_NOTE = "    got unreadable output"
-NO_CASES_NOTE = "No cases match tag {tag!r}."
 
 
 def _parse_args() -> argparse.Namespace:
@@ -79,17 +69,7 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluate the supervisor's routing on labelled cases"
     )
-    parser.add_argument(
-        "--provider",
-        type=LLMProvider,
-        choices=list(LLMProvider),
-        default=settings.llm.provider,
-    )
-    parser.add_argument(
-        "--model",
-        default=settings.llm.model,
-        help="Defaults to the provider's default model",
-    )
+    add_model_arguments(parser, settings)
     parser.add_argument(
         "--tag", default=None, help="Only run cases with this tag, e.g. multi-part"
     )
@@ -114,23 +94,11 @@ def _build_traced_router(
 ) -> RouteDecider:
     """The app's router, paced between calls, with each call in one Langfuse session."""
     traced_router = RunnableLambda(build_router(llm))
-    config: RunnableConfig = {
-        CALLBACKS_KEY: build_tracing_callbacks(),
-        METADATA_KEY: {
-            SESSION_ID_METADATA_KEY: run_id,
-            TRACE_NAME_METADATA_KEY: EVAL_NAME,
-            TAGS_METADATA_KEY: [EVAL_NAME],
-        },
-    }
-
-    last_call_started_at = None
+    config = build_tracing_config(EVAL_NAME, run_id)
+    pacer = Pacer(interval_seconds)
 
     def _decide_route(messages: list[AnyMessage]) -> RouteDecision | None:
-        nonlocal last_call_started_at
-        if last_call_started_at is not None:
-            elapsed_seconds = time.monotonic() - last_call_started_at
-            time.sleep(max(0.0, interval_seconds - elapsed_seconds))
-        last_call_started_at = time.monotonic()
+        pacer.wait()
         return traced_router.invoke(messages, config)
 
     return _decide_route
@@ -195,13 +163,12 @@ def run_routing_evaluation() -> None:
     """Route every labelled case with the chosen model and print the metrics and misses."""
     logging.basicConfig(level=logging.WARNING)
     args = _parse_args()
-    raw_cases = yaml.safe_load(args.cases.read_text(encoding=CASES_FILE_ENCODING))
-    cases = select_cases(parse_routing_cases(raw_cases), args.tag)
+    cases = select_cases(parse_routing_cases(load_case_file(args.cases)), args.tag)
     if not cases:
         print(NO_CASES_NOTE.format(tag=args.tag))
         return
 
-    run_id = f"{EVAL_NAME}-{datetime.now().strftime(RUN_ID_FORMAT)}"
+    run_id = build_run_id(EVAL_NAME)
     model = resolve_model_name(args.provider, args.model)
     print(
         TITLE.format(
@@ -215,11 +182,7 @@ def run_routing_evaluation() -> None:
     if is_tracing_enabled():
         print(TRACING_NOTE.format(run_id=run_id))
 
-    try:
-        llm = create_llm(args.provider, model)
-    except MissingApiKeyError as error:
-        sys.exit(str(error))
-
+    llm = create_llm_or_exit(args.provider, model)
     try:
         decide_route = _build_traced_router(llm, run_id, args.interval)
         results = evaluate_cases(cases, decide_route, args.repeats)

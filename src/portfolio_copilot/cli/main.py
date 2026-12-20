@@ -8,7 +8,12 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
-from portfolio_copilot.agents.graph import ROUTE_KEY, ROUTE_REASON_KEY, build_graph
+from portfolio_copilot.agents.graph import (
+    ROUTE_KEY,
+    ROUTE_REASON_KEY,
+    build_graph,
+    get_pending_question,
+)
 from portfolio_copilot.cli.memory_commands import forget_memory, show_memory
 from portfolio_copilot.cli.model_picker import pick_model
 from portfolio_copilot.clients.llm import (
@@ -28,7 +33,8 @@ from portfolio_copilot.constants import (
     CONFIGURABLE_KEY,
     MESSAGES_KEY,
     METADATA_KEY,
-    QUESTION_KEY,
+    RECURSION_LIMIT,
+    RECURSION_LIMIT_KEY,
     SUPERVISOR_NODE,
     THREAD_ID_KEY,
     USER_ID_KEY,
@@ -40,7 +46,6 @@ from portfolio_copilot.repositories.prices import init_price_tables
 from portfolio_copilot.services.model_selection import build_provider_label
 
 EXIT_COMMANDS = {"exit", "quit"}
-RECURSION_LIMIT = 50
 
 MESSAGES_STREAM = "messages"
 UPDATES_STREAM = "updates"
@@ -50,7 +55,6 @@ PART_TYPE_KEY = "type"
 PART_DATA_KEY = "data"
 NODE_METADATA_KEY = "langgraph_node"
 
-RECURSION_LIMIT_KEY = "recursion_limit"
 
 AI_PREFIX = "AI: "
 USER_PROMPT = "\nYou: "
@@ -115,16 +119,6 @@ def _build_config(
         # One Langfuse session per thread, so a conversation reads in order.
         METADATA_KEY: {SESSION_ID_METADATA_KEY: thread_id},
     }
-
-
-def _get_pending_question(
-    app: CompiledStateGraph, config: RunnableConfig
-) -> str | None:
-    """The question the thread is paused on, or None if it isn't waiting for the user."""
-    for task in app.get_state(config).tasks:
-        for interrupt in task.interrupts:
-            return interrupt.value[QUESTION_KEY]
-    return None
 
 
 def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -> str:
@@ -222,12 +216,12 @@ def main() -> None:
 
     try:
         streamed_text = ""
-        if _get_pending_question(app, config) is None:
+        if get_pending_question(app, config) is None:
             # Not waiting for the user, so start a new thread or finish an interrupted turn.
             graph_input = None if app.get_state(config).next else {MESSAGES_KEY: []}
             streamed_text = _stream_turn(app, graph_input, config)
 
-        while (question := _get_pending_question(app, config)) is not None:
+        while (question := get_pending_question(app, config)) is not None:
             if question.strip() != streamed_text.strip():
                 print(f"{AI_PREFIX}{question}")
 

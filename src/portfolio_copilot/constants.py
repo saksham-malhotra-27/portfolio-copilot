@@ -33,6 +33,9 @@ METADATA_KEY = "metadata"
 CONFIGURABLE_KEY = "configurable"
 THREAD_ID_KEY = "thread_id"
 USER_ID_KEY = "user_id"
+RECURSION_LIMIT_KEY = "recursion_limit"
+# Graph steps allowed per turn, enough for several tool rounds in two agents.
+RECURSION_LIMIT = 50
 
 # Pydantic dump mode that turns dates and enums into JSON safe values.
 JSON_DUMP_MODE = "json"

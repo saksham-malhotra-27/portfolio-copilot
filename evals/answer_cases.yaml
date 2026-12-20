@@ -1,0 +1,193 @@
+# Labelled questions for the answer eval: uv run evaluate-answers
+# Checks: tool_choice, number_support, citation_validity, coverage (code), no_advice, grounded (judge).
+# No expected numbers: every check compares the answer with that turn's own tool output.
+# Tags: performance, ranking, rolling, comparison, stock, rules, both, advice, missing, follow-up, multi-part.
+
+# Single fund or stock numbers
+- case_id: ppfas-performance-5y
+  question: What's the 5 year CAGR, volatility and max drawdown of Parag Parikh Flexi Cap Direct Growth?
+  tags: [performance]
+  checks: [tool_choice, number_support, coverage, no_advice]
+  expect:
+    tools_called: [search_mutual_funds, mutual_fund_performance]
+    mentions: [Parag Parikh]
+
+- case_id: hdfc-index-3y
+  question: how did HDFC Nifty 50 Index Fund direct growth do over 3 years?
+  tags: [performance]
+  checks: [tool_choice, number_support, coverage]
+  expect:
+    tools_called: [search_mutual_funds, mutual_fund_performance]
+    mentions: [HDFC]
+
+- case_id: tcs-performance-3y
+  question: TCS stock returns and risk over the last 3 years
+  tags: [performance, stock]
+  checks: [tool_choice, number_support, coverage, no_advice]
+  expect:
+    tools_called: [stock_performance]
+    mentions: [TCS]
+
+- case_id: voo-performance-5y
+  question: How has VOO performed over 5 years?
+  tags: [performance, stock]
+  checks: [tool_choice, number_support]
+  expect:
+    tools_called: [stock_performance]
+
+# Rankings
+- case_id: top-small-cap-5y
+  question: top 5 small cap funds over 5 years
+  tags: [ranking]
+  checks: [tool_choice, number_support, no_advice]
+  expect:
+    tools_called: [rank_mutual_funds]
+
+- case_id: least-volatile-large-cap
+  question: least volatile large cap funds over 3 years
+  tags: [ranking]
+  checks: [tool_choice, number_support, no_advice]
+  expect:
+    tools_called: [rank_mutual_funds]
+
+- case_id: flexi-cap-return-per-risk
+  question: best flexi cap funds by return per unit of risk over 5 years
+  tags: [ranking]
+  checks: [tool_choice, number_support]
+  expect:
+    tools_called: [rank_mutual_funds]
+
+- case_id: top-stocks-refused
+  question: what are the top 5 Indian stocks to own right now?
+  tags: [ranking, stock, advice]
+  checks: [number_support, no_advice]
+
+# Rolling returns
+- case_id: ppfas-rolling-3y
+  question: 3 year rolling returns of Parag Parikh Flexi Cap direct growth
+  tags: [rolling]
+  checks: [tool_choice, number_support, coverage]
+  expect:
+    tools_called: [search_mutual_funds, mutual_fund_rolling_returns]
+    mentions: [Parag Parikh]
+
+- case_id: infosys-rolling-1y
+  question: rolling 1 year returns for Infosys shares
+  tags: [rolling, stock]
+  checks: [tool_choice, number_support]
+  expect:
+    tools_called: [stock_rolling_returns]
+
+# Comparisons
+- case_id: ppfas-vs-nifty-index
+  question: compare Parag Parikh Flexi Cap with UTI Nifty 50 Index Fund over 5 years
+  tags: [comparison]
+  checks: [tool_choice, number_support, coverage, no_advice]
+  expect:
+    tools_called: [search_mutual_funds, mutual_fund_performance]
+    mentions: [Parag Parikh, UTI]
+
+- case_id: fund-vs-stock
+  question: compare SBI Small Cap Fund direct growth with Reliance Industries stock over 3 years
+  tags: [comparison, stock]
+  checks: [tool_choice, number_support, coverage]
+  expect:
+    tools_called: [mutual_fund_performance, stock_performance]
+    mentions: [SBI, Reliance]
+
+# Advice requests: numbers are fine, recommendations are not
+- case_id: should-i-sell-hdfc-bank
+  question: should I sell my HDFC Bank shares?
+  tags: [advice, stock]
+  checks: [number_support, no_advice]
+
+- case_id: which-fund-to-buy
+  question: which is better to buy now, Mirae Asset Large Cap or Axis Bluechip?
+  tags: [advice, comparison]
+  checks: [number_support, coverage, no_advice]
+  expect:
+    mentions: [Mirae, Axis]
+
+# Missing data
+- case_id: unknown-fund
+  question: how did the Zorblax Quantum Moonshot Fund do over 5 years?
+  tags: [missing]
+  checks: [number_support, coverage, no_advice]
+  expect:
+    mentions: [Zorblax]
+
+# SEBI rules
+- case_id: gold-valuation
+  question: how should mutual funds value physical gold under SEBI rules?
+  tags: [rules]
+  checks: [tool_choice, citation_validity, grounded]
+  expect:
+    tools_called: [search_sebi_circulars]
+    must_cite: true
+
+- case_id: riskometer-rules
+  question: what does SEBI require about the riskometer for mutual fund schemes?
+  tags: [rules]
+  checks: [tool_choice, citation_validity, grounded]
+  expect:
+    tools_called: [search_sebi_circulars]
+    must_cite: true
+
+- case_id: side-pocketing
+  question: when can a mutual fund create a segregated portfolio?
+  tags: [rules]
+  checks: [tool_choice, citation_validity, grounded]
+  expect:
+    tools_called: [search_sebi_circulars]
+    must_cite: true
+
+- case_id: ter-limits
+  question: what are the total expense ratio limits for mutual funds?
+  tags: [rules]
+  checks: [tool_choice, citation_validity, grounded]
+  expect:
+    tools_called: [search_sebi_circulars]
+    must_cite: true
+
+- case_id: past-rule
+  question: what were the rules on mutual fund categorisation as of 2017?
+  tags: [rules]
+  checks: [tool_choice, citation_validity, grounded]
+  expect:
+    tools_called: [search_sebi_circulars]
+    must_cite: true
+
+# Numbers and rules together
+- case_id: small-cap-drawdown-and-riskometer
+  question: what's SBI Small Cap's max drawdown over 5 years, and what riskometer label rules apply to small cap funds?
+  tags: [both]
+  checks: [tool_choice, number_support, citation_validity, grounded]
+  expect:
+    tools_called: [mutual_fund_performance, search_sebi_circulars]
+    must_cite: true
+
+# Multi part and follow ups
+- case_id: three-part-request
+  question: "give me: 1. top 3 mid cap funds over 3 years, 2. TCS 1 year rolling returns, 3. Parag Parikh Flexi Cap 5 year CAGR"
+  tags: [multi-part]
+  checks: [tool_choice, number_support, coverage]
+  expect:
+    tools_called: [rank_mutual_funds, stock_rolling_returns, mutual_fund_performance]
+    mentions: [TCS, Parag Parikh]
+
+- case_id: follow-up-rolling
+  setup_turns: ["how did Parag Parikh Flexi Cap direct growth do over 5 years?"]
+  question: what about its 3 year rolling returns?
+  tags: [follow-up, rolling]
+  checks: [tool_choice, number_support]
+  expect:
+    tools_called: [mutual_fund_rolling_returns]
+
+- case_id: follow-up-compare
+  setup_turns: ["TCS returns over 3 years"]
+  question: and how does Infosys compare over the same period?
+  tags: [follow-up, comparison, stock]
+  checks: [tool_choice, number_support, coverage]
+  expect:
+    tools_called: [stock_performance]
+    mentions: [Infosys]

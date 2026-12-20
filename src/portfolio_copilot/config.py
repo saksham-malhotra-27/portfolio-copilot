@@ -128,6 +128,26 @@ class RoutingEvalSettings(BaseModel):
     call_interval_seconds: float = 5.0
 
 
+class AnswerEvalSettings(BaseModel):
+    """Answer evaluation: real graph turns scored by code checks and a judge model."""
+
+    cases_path: Path = Path("evals/answer_cases.yaml")
+    # A different model from the one under test, so no model grades itself.
+    judge_provider: LLMProvider = LLMProvider.OPENROUTER
+    judge_model: str = "google/gemini-3.5-flash"
+    # Minimum gap between turns; one turn makes several LLM calls.
+    turn_interval_seconds: float = 5.0
+
+
+class MemoryEvalSettings(BaseModel):
+    """Memory evaluation: scripted conversations checked against the stored profile."""
+
+    cases_path: Path = Path("evals/memory_cases.yaml")
+    # Every case gets its own in memory store, so this id never touches real memories.
+    user_id: str = "eval-user"
+    turn_interval_seconds: float = 5.0
+
+
 class Settings(BaseSettings):
     """All settings. Shared credentials stay top level."""
 
@@ -157,6 +177,8 @@ class Settings(BaseSettings):
     rag_search: RagSearchSettings = Field(default_factory=RagSearchSettings)
     rag_eval: RagEvalSettings = Field(default_factory=RagEvalSettings)
     routing_eval: RoutingEvalSettings = Field(default_factory=RoutingEvalSettings)
+    answer_eval: AnswerEvalSettings = Field(default_factory=AnswerEvalSettings)
+    memory_eval: MemoryEvalSettings = Field(default_factory=MemoryEvalSettings)
 
 
 @cache

@@ -14,8 +14,15 @@ from portfolio_copilot.models.routing import (
     Speaker,
     Turn,
 )
+from portfolio_copilot.services.eval_common import (
+    OVERALL_LABEL,
+    parse_cases,
+    select_cases,
+    summarize_by_group,
+)
 
-OVERALL_LABEL = "overall"
+__all__ = ["OVERALL_LABEL", "select_cases"]
+
 # Confusion table column for answers the router couldn't produce.
 UNREADABLE_LABEL = "unreadable"
 
@@ -28,22 +35,7 @@ _CASES_ADAPTER = TypeAdapter(list[RoutingCase])
 
 def parse_routing_cases(raw_cases: object) -> list[RoutingCase]:
     """Validate loaded case data, rejecting repeated case ids."""
-    cases = _CASES_ADAPTER.validate_python(raw_cases)
-    repeated_ids = [
-        case_id
-        for case_id, count in Counter(case.case_id for case in cases).items()
-        if count > 1
-    ]
-    if repeated_ids:
-        raise ValueError(f"Repeated routing case ids: {sorted(repeated_ids)}")
-    return cases
-
-
-def select_cases(cases: list[RoutingCase], tag: str | None) -> list[RoutingCase]:
-    """Cases with the tag, or all cases when no tag is given."""
-    if tag is None:
-        return cases
-    return [case for case in cases if tag in case.tags]
+    return parse_cases(_CASES_ADAPTER, raw_cases)
 
 
 def build_case_messages(case: RoutingCase) -> list[AnyMessage]:
@@ -75,16 +67,9 @@ def evaluate_cases(
 
 def summarize_routing(results: list[RoutingResult]) -> list[RoutingSummary]:
     """Metrics for all cases first, then for each tag."""
-    if not results:
-        return []
-    results_by_tag: dict[str, list[RoutingResult]] = {}
-    for result in results:
-        for tag in result.case.tags:
-            results_by_tag.setdefault(tag, []).append(result)
-    return [_summarize_group(OVERALL_LABEL, results)] + [
-        _summarize_group(tag, tag_results)
-        for tag, tag_results in sorted(results_by_tag.items())
-    ]
+    return summarize_by_group(
+        results, lambda result: result.case.tags, _summarize_group
+    )
 
 
 def _summarize_group(label: str, results: list[RoutingResult]) -> RoutingSummary:

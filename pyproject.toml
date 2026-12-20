@@ -36,6 +36,8 @@ portfolio-copilot = "portfolio_copilot.cli.main:main"
 ingest-circulars = "portfolio_copilot.jobs.ingest:run_ingestion"
 evaluate-retrieval = "portfolio_copilot.jobs.evals.retrieval:run_evaluation"
 evaluate-routing = "portfolio_copilot.jobs.evals.routing:run_routing_evaluation"
+evaluate-answers = "portfolio_copilot.jobs.evals.answers:run_answer_evaluation"
+evaluate-memory = "portfolio_copilot.jobs.evals.memory:run_memory_evaluation"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
