@@ -32,6 +32,13 @@ class LLMSettings(BaseModel):
     model: str | None = None
 
 
+class MemorySettings(BaseModel):
+    """Long term memory of user facts, shared across threads."""
+
+    # One local user until the app has accounts.
+    user_id: str = "local"
+
+
 class PoolSettings(BaseModel):
     """Postgres connection pool size."""
 
@@ -140,6 +147,7 @@ class Settings(BaseSettings):
     langfuse_base_url: str = "http://localhost:3000"
 
     llm: LLMSettings = Field(default_factory=LLMSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
     db_pool: PoolSettings = Field(default_factory=PoolSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     price_cache: PriceCacheSettings = Field(default_factory=PriceCacheSettings)

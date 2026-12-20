@@ -1,6 +1,6 @@
 # Labelled cases for the routing eval: uv run evaluate-routing
 # The first accepted route is the expected one; any listed route counts as correct.
-# Tags: single, stock, concept, rules, both, multi-part, follow-up, advice, out-of-scope, tricky,
+# Tags: single, stock, concept, rules, both, multi-part, follow-up, advice, out-of-scope, tricky, memory,
 # and real-query for questions typed in real sessions.
 
 # Analysis: one fund or stock question
@@ -290,3 +290,39 @@
   question: what are SEBI's insider trading rules?
   accepted_routes: [rules, out_of_scope]
   tags: [tricky]
+
+# Memory: the user shares or changes facts about themselves, which only agents can save
+- case_id: intro-name-and-holdings
+  question: hi, I'm Asha and I hold Parag Parikh Flexi Cap and some TCS shares
+  accepted_routes: [analysis]
+  tags: [memory]
+
+- case_id: name-only
+  question: my name is Rohan
+  accepted_routes: [analysis]
+  tags: [memory]
+
+- case_id: sold-holding
+  question: I sold all my Infosys shares last week
+  accepted_routes: [analysis]
+  tags: [memory, stock]
+
+- case_id: risk-and-horizon
+  question: I'm a conservative investor and plan to stay invested for 10 years
+  accepted_routes: [analysis]
+  tags: [memory]
+
+- case_id: answer-preference
+  question: from now on keep your answers short and use tables
+  accepted_routes: [analysis]
+  tags: [memory]
+
+- case_id: what-do-you-remember
+  question: what do you remember about me?
+  accepted_routes: [analysis]
+  tags: [memory]
+
+- case_id: holding-plus-rule
+  question: I hold HDFC Mid Cap Opportunities, is its exit load within SEBI rules?
+  accepted_routes: [both]
+  tags: [memory, both]

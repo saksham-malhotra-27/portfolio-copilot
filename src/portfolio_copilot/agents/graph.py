@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.store.base import BaseStore
 from langgraph.types import Command, interrupt
 
 from portfolio_copilot.agents.prompts import FIRST_QUESTION, OUT_OF_SCOPE_REPLY
@@ -74,9 +75,14 @@ def _build_worker_node(
 
 
 def build_graph(
-    llm: BaseChatModel, checkpointer: BaseCheckpointSaver
+    llm: BaseChatModel,
+    checkpointer: BaseCheckpointSaver,
+    store: BaseStore | None = None,
 ) -> CompiledStateGraph:
-    """Compile the app graph for this model, saving every step with the checkpointer."""
+    """Compile the app graph for this model, saving every step with the checkpointer.
+
+    With a store, the agents remember user facts across threads.
+    """
     decide_route = build_router(llm)
 
     def _ask_human(state: CopilotState) -> dict:
@@ -124,4 +130,4 @@ def build_graph(
     graph.add_edge(START, HUMAN_NODE)
     graph.add_edge(HUMAN_NODE, SUPERVISOR_NODE)
 
-    return graph.compile(checkpointer=checkpointer)
+    return graph.compile(checkpointer=checkpointer, store=store)

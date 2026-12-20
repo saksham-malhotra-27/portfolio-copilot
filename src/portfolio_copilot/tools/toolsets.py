@@ -8,6 +8,13 @@ from portfolio_copilot.tools.market import (
     stock_performance,
     stock_rolling_returns,
 )
+from portfolio_copilot.tools.memory import (
+    remove_holding,
+    remove_preference,
+    save_holding,
+    save_preference,
+    save_user_details,
+)
 from portfolio_copilot.tools.rules import search_sebi_circulars
 
 # Tools for fund and stock numbers.
@@ -23,4 +30,13 @@ MARKET_TOOLS = [
 # Tools for SEBI rules.
 RULES_TOOLS = [search_sebi_circulars]
 
-TOOLS = [*MARKET_TOOLS, *RULES_TOOLS]
+# Tools every agent gets, to remember what the user shares about themselves.
+MEMORY_TOOLS = [
+    save_user_details,
+    save_holding,
+    remove_holding,
+    save_preference,
+    remove_preference,
+]
+
+TOOLS = [*MARKET_TOOLS, *RULES_TOOLS, *MEMORY_TOOLS]

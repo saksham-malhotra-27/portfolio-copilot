@@ -14,8 +14,8 @@ PREPARE_THRESHOLD_DISABLED = 0
 
 
 @cache
-def _get_checkpoint_pool() -> ConnectionPool:
-    """A separate pool, because LangGraph needs connection settings like autocommit that the data layer does not."""
+def get_langgraph_pool() -> ConnectionPool:
+    """A separate pool for the checkpointer and the memory store, because LangGraph needs connection settings like autocommit that the data layer does not."""
     return create_pool(
         {
             "autocommit": True,
@@ -29,11 +29,11 @@ def _get_checkpoint_pool() -> ConnectionPool:
 @cache
 def get_checkpointer() -> PostgresSaver:
     """One checkpointer for the whole app. Creates LangGraph's tables on first use."""
-    checkpointer = PostgresSaver(_get_checkpoint_pool())
+    checkpointer = PostgresSaver(get_langgraph_pool())
     checkpointer.setup()
     return checkpointer
 
 
 def close_checkpointer() -> None:
     """Close the checkpointer's connection pool."""
-    _get_checkpoint_pool().close()
+    get_langgraph_pool().close()

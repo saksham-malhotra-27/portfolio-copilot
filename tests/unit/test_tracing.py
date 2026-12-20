@@ -68,8 +68,11 @@ def test_flush_without_keys_does_nothing(use_settings):
 def test_run_config_groups_traces_by_thread(use_settings):
     use_settings()
 
-    config = cli_main._build_config(THREAD_ID)
+    config = cli_main._build_config(THREAD_ID, "local")
 
     assert config[cli_main.METADATA_KEY] == {tracing.SESSION_ID_METADATA_KEY: THREAD_ID}
     assert config[cli_main.CALLBACKS_KEY] == []
-    assert config[cli_main.CONFIGURABLE_KEY] == {cli_main.THREAD_ID_KEY: THREAD_ID}
+    assert config[cli_main.CONFIGURABLE_KEY] == {
+        cli_main.THREAD_ID_KEY: THREAD_ID,
+        cli_main.USER_ID_KEY: "local",
+    }

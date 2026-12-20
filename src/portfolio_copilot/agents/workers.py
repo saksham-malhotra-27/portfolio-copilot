@@ -6,15 +6,20 @@ from datetime import date
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
+from langgraph.runtime import Runtime
+from langgraph.store.base import BaseStore
 
 from portfolio_copilot.agents.prompts import (
     ANALYSIS_RULES,
     BASE_PROMPT,
     HANDOFF_PROMPT,
+    MEMORY_RULES,
+    PROFILE_PROMPT,
     REGULATION_RULES,
 )
 from portfolio_copilot.constants import (
@@ -25,7 +30,19 @@ from portfolio_copilot.constants import (
     RULES_AGENT_NODE,
     TOOLS_NODE,
 )
-from portfolio_copilot.tools.toolsets import MARKET_TOOLS, RULES_TOOLS, TOOLS
+from portfolio_copilot.services.user_memory import (
+    format_profile,
+    get_user_id,
+    load_profile,
+)
+from portfolio_copilot.tools.toolsets import (
+    MARKET_TOOLS,
+    MEMORY_TOOLS,
+    RULES_TOOLS,
+    TOOLS,
+)
+
+NO_PROFILE_PROMPT = ""
 
 
 @dataclass(frozen=True)
@@ -38,14 +55,17 @@ class AgentSpec:
 
 AGENT_SPECS = {
     ANALYSIS_AGENT_NODE: AgentSpec(
-        prompt=BASE_PROMPT + ANALYSIS_RULES, tools=MARKET_TOOLS
+        prompt=BASE_PROMPT + ANALYSIS_RULES + MEMORY_RULES,
+        tools=[*MARKET_TOOLS, *MEMORY_TOOLS],
     ),
     RULES_AGENT_NODE: AgentSpec(
-        prompt=BASE_PROMPT + REGULATION_RULES, tools=RULES_TOOLS
+        prompt=BASE_PROMPT + REGULATION_RULES + MEMORY_RULES,
+        tools=[*RULES_TOOLS, *MEMORY_TOOLS],
     ),
     # Fallback when routing fails, so it can do everything.
     GENERAL_AGENT_NODE: AgentSpec(
-        prompt=BASE_PROMPT + ANALYSIS_RULES + REGULATION_RULES, tools=TOOLS
+        prompt=BASE_PROMPT + ANALYSIS_RULES + REGULATION_RULES + MEMORY_RULES,
+        tools=TOOLS,
     ),
 }
 
@@ -68,14 +88,27 @@ def build_agent_input(messages: list[AnyMessage]) -> list[AnyMessage]:
     return conversation
 
 
+def build_profile_prompt(store: BaseStore | None, config: RunnableConfig) -> str:
+    """The saved user profile for the system prompt, or nothing when memory is off or empty."""
+    if store is None:
+        return NO_PROFILE_PROMPT
+    profile = load_profile(store, get_user_id(config))
+    if profile.is_empty:
+        return NO_PROFILE_PROMPT
+    return PROFILE_PROMPT.format(profile=format_profile(profile))
+
+
 def build_agent_subgraph(llm: BaseChatModel, spec: AgentSpec) -> CompiledStateGraph:
     """A private tool loop: the agent calls tools until it can answer."""
     llm_with_tools = llm.bind_tools(spec.tools)
 
-    def _call_agent(state: MessagesState) -> dict:
+    def _call_agent(
+        state: MessagesState, config: RunnableConfig, runtime: Runtime
+    ) -> dict:
         """Ask the LLM what to do next: answer, or call tools."""
+        system_prompt = spec.prompt.format(today=date.today().isoformat())
         system_message = SystemMessage(
-            spec.prompt.format(today=date.today().isoformat())
+            system_prompt + build_profile_prompt(runtime.store, config)
         )
         response = llm_with_tools.invoke([system_message, *state[MESSAGES_KEY]])
         return {MESSAGES_KEY: [response]}

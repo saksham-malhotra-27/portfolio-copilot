@@ -29,6 +29,11 @@ QUESTION_KEY = "question"
 CALLBACKS_KEY = "callbacks"
 METADATA_KEY = "metadata"
 
+# Run config section LangGraph reads per run values from, and the keys the app sets there.
+CONFIGURABLE_KEY = "configurable"
+THREAD_ID_KEY = "thread_id"
+USER_ID_KEY = "user_id"
+
 # Pydantic dump mode that turns dates and enums into JSON safe values.
 JSON_DUMP_MODE = "json"
 

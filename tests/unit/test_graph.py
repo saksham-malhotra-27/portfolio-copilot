@@ -5,7 +5,9 @@ from datetime import date, timedelta
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
+from pydantic import Field
 
 from portfolio_copilot.agents.graph import build_graph, build_next_nodes
 from portfolio_copilot.agents.prompts import FIRST_QUESTION, OUT_OF_SCOPE_REPLY
@@ -159,3 +161,40 @@ def test_drawn_graph_has_only_real_handoffs():
     assert ("analysis_agent", "human") in edges
     assert ("rules_agent", "analysis_agent") not in edges
     assert ("general_agent", "general_agent") not in edges
+
+
+class RecordingToolModel(FakeToolModel):
+    """Fake model that also keeps every system prompt it was sent."""
+
+    system_prompts: list[str] = Field(default_factory=list)
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.system_prompts.append(messages[0].content)
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
+def test_holding_saved_in_one_thread_is_known_in_the_next():
+    store = InMemoryStore()
+    llm = RecordingToolModel(
+        messages=iter(
+            [
+                _tool_call(
+                    "save_holding",
+                    {"name": "TCS", "kind": "stock", "identifier": "TCS.NS"},
+                ),
+                AIMessage(content="Noted: you hold TCS."),
+                AIMessage(content="Here is how TCS did."),
+            ]
+        ),
+        route_decisions=iter([_decision(Route.ANALYSIS), _decision(Route.ANALYSIS)]),
+    )
+    app = build_graph(llm, InMemorySaver(), store)
+
+    first_result, _ = _ask(app, "I own TCS shares")
+    second_result, _ = _ask(app, "how are my stocks doing?")
+
+    assert first_result["__interrupt__"][0].value["question"] == "Noted: you hold TCS."
+    saved_holding = '"identifier":"TCS.NS"'
+    assert saved_holding not in llm.system_prompts[0]
+    assert saved_holding in llm.system_prompts[-1]
+    assert second_result["__interrupt__"][0].value["question"] == "Here is how TCS did."

@@ -34,6 +34,7 @@ Research only, not financial advice.
 - **Category rankings**: ranks every Direct Growth fund in a SEBI category (from AMFI's daily NAV file) by CAGR, volatility, max drawdown or return per unit of risk, and lists the funds it skipped.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
+- **Long-term memory**: your name, holdings, risk appetite, horizon and answer preferences are saved in a Postgres LangGraph store and known in every new thread. The agent says what it saved; see or clear it with `--show-memory` and `--forget-memory`.
 - **Choice of LLM**: Gemini, Claude, OpenAI, Grok or any tool-calling model on OpenRouter (beta). `--pick-model` lists only providers with a key set, then that provider's live models, with prices for OpenRouter.
 - **Price cache**: served from Postgres, refreshed when stale, with a fallback when an API fails.
 
@@ -103,14 +104,14 @@ flowchart LR
 
 ```text
 src/portfolio_copilot/
-├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results, model options
+├── models/        # pydantic models: prices, funds, tool reports, circulars, routing, eval results, model options, user profile
 ├── clients/       # outside systems: mfapi.in, Yahoo, AMFI, embeddings, LLM, provider model lists, Langfuse, circular dataset
-├── repositories/  # Postgres: pools, price cache, circular store, checkpointer
-├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion, model selection
-├── tools/         # LangChain tools the agents call, thin wrappers over services
+├── repositories/  # Postgres: pools, price cache, circular store, checkpointer, memory store
+├── services/      # business logic: returns, risk, rankings, price cache, retrieval, ingestion, model selection, user memory
+├── tools/         # LangChain tools the agents call, thin wrappers over services, including memory tools
 ├── agents/        # prompts, supervisor, agent subgraphs, app graph
 ├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval and routing evals
-├── cli/           # terminal chat and the model picker
+├── cli/           # terminal chat, the model picker and memory commands
 ├── config.py      # settings grouped by component
 └── constants.py   # values shared across layers
 ```
@@ -142,7 +143,8 @@ Each layer only imports from the layers listed above it, so tools call services,
 
 3. **Chat**
    ```bash
-   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --thread ID
+   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --thread ID | --user ID
+   uv run portfolio-copilot --show-memory   # or --forget-memory
    ```
 
 4. **Ingest and evaluate circulars**

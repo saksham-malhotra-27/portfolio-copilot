@@ -9,6 +9,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
 from portfolio_copilot.agents.graph import ROUTE_KEY, ROUTE_REASON_KEY, build_graph
+from portfolio_copilot.cli.memory_commands import forget_memory, show_memory
 from portfolio_copilot.cli.model_picker import pick_model
 from portfolio_copilot.clients.llm import (
     MissingApiKeyError,
@@ -24,13 +25,17 @@ from portfolio_copilot.config import LLMProvider, get_settings
 from portfolio_copilot.constants import (
     AGENT_NODE,
     CALLBACKS_KEY,
+    CONFIGURABLE_KEY,
     MESSAGES_KEY,
     METADATA_KEY,
     QUESTION_KEY,
     SUPERVISOR_NODE,
+    THREAD_ID_KEY,
+    USER_ID_KEY,
 )
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.repositories.checkpoints import get_checkpointer
+from portfolio_copilot.repositories.memory_store import get_memory_store
 from portfolio_copilot.repositories.prices import init_price_tables
 from portfolio_copilot.services.model_selection import build_provider_label
 
@@ -45,8 +50,6 @@ PART_TYPE_KEY = "type"
 PART_DATA_KEY = "data"
 NODE_METADATA_KEY = "langgraph_node"
 
-CONFIGURABLE_KEY = "configurable"
-THREAD_ID_KEY = "thread_id"
 RECURSION_LIMIT_KEY = "recursion_limit"
 
 AI_PREFIX = "AI: "
@@ -83,14 +86,30 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Conversation id to continue. Omit to start a new one",
     )
+    parser.add_argument(
+        "--user",
+        default=settings.memory.user_id,
+        help="Whose memories to use. Facts saved for a user are shared by all their threads",
+    )
+    memory_commands = parser.add_mutually_exclusive_group()
+    memory_commands.add_argument(
+        "--show-memory",
+        action="store_true",
+        help="Print what is saved for --user, then exit",
+    )
+    memory_commands.add_argument(
+        "--forget-memory",
+        action="store_true",
+        help="Delete what is saved for --user, then exit",
+    )
     return parser.parse_args()
 
 
 def _build_config(
-    thread_id: str, recursion_limit: int = RECURSION_LIMIT
+    thread_id: str, user_id: str, recursion_limit: int = RECURSION_LIMIT
 ) -> RunnableConfig:
     return {
-        CONFIGURABLE_KEY: {THREAD_ID_KEY: thread_id},
+        CONFIGURABLE_KEY: {THREAD_ID_KEY: thread_id, USER_ID_KEY: user_id},
         RECURSION_LIMIT_KEY: recursion_limit,
         CALLBACKS_KEY: build_tracing_callbacks(),
         # One Langfuse session per thread, so a conversation reads in order.
@@ -159,8 +178,22 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
     return last_ai_text
 
 
+def _run_memory_command(args: argparse.Namespace) -> None:
+    try:
+        if args.show_memory:
+            show_memory(args.user)
+        else:
+            forget_memory(args.user)
+    finally:
+        close_resources()
+
+
 def main() -> None:
     args = _parse_args()
+    if args.show_memory or args.forget_memory:
+        _run_memory_command(args)
+        return
+
     provider, model = args.provider, args.model
     try:
         if args.pick_model:
@@ -173,10 +206,10 @@ def main() -> None:
 
     init_price_tables()
     checkpointer = get_checkpointer()
-    app = build_graph(llm, checkpointer)
+    app = build_graph(llm, checkpointer, get_memory_store())
 
     thread_id = args.thread or str(uuid.uuid4())
-    config = _build_config(thread_id)
+    config = _build_config(thread_id, args.user)
     if is_tracing_enabled():
         print(TRACING_NOTE.format(base_url=get_settings().langfuse_base_url))
     print(

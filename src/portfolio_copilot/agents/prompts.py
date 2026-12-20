@@ -43,6 +43,19 @@ REGULATION_RULES = """
 - If an earlier answer in the conversation gave fund numbers, check them against the
   rules you found."""
 
+MEMORY_RULES = """
+- When the user tells you about themselves, such as their name, holdings, risk
+  appetite, investment horizon or how they like answers, save it with the memory
+  tools. Update or remove it when they say it changed. Say briefly what you saved.
+- Use what you know about the user to tailor answers. Their holdings are never a
+  reason to recommend buying, selling or holding anything."""
+
+# Added after the formatted system prompt, so the JSON's braces are never formatted.
+PROFILE_PROMPT = """
+
+What you know about this user from earlier conversations, as JSON:
+{profile}"""
+
 # Sent privately to an agent that runs after another agent in the same turn.
 HANDOFF_PROMPT = (
     "Using the conversation above, answer the part of my last question "
@@ -57,14 +70,17 @@ Routes:
 - analysis: numbers for funds or stocks, such as returns, CAGR, risk, drawdown,
   rolling returns, finding a fund's scheme, ranking the top funds in a category, or
   comparing funds with stocks. Multi part requests about funds or stocks go here too.
+  Also messages where the user shares or changes facts about themselves, such as
+  their name, holdings, goals, risk appetite or answer preferences, or asks what
+  you know about them.
 - rules: SEBI rules, circulars, regulations, limits, loads, categories, disclosures.
 - both: needs a fund or stock's numbers and a rule, such as "is this fund's expense
   ratio within SEBI limits?".
 - out_of_scope: only messages with nothing about funds, stocks or SEBI rules, such
   as greetings, small talk or other topics.
 
-If any part of the message is about funds, stocks or SEBI rules, never pick
-out_of_scope, even if some parts can't be answered or ask what to buy. The agents
+If any part of the message is about funds, stocks, SEBI rules or the user's own
+investing profile, never pick out_of_scope, even if some parts can't be answered or ask what to buy. The agents
 explain what they can't do and never give buy or sell advice."""
 
 FIRST_QUESTION = "What would you like to research?"

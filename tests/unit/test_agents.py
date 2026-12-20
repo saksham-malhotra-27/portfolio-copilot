@@ -17,7 +17,12 @@ from portfolio_copilot.agents.workers import (
 from portfolio_copilot.constants import ANALYSIS_AGENT_NODE, RULES_AGENT_NODE
 from portfolio_copilot.models.prices import PricePoint
 from portfolio_copilot.tools import market
-from portfolio_copilot.tools.toolsets import MARKET_TOOLS, RULES_TOOLS, TOOLS
+from portfolio_copilot.tools.toolsets import (
+    MARKET_TOOLS,
+    MEMORY_TOOLS,
+    RULES_TOOLS,
+    TOOLS,
+)
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 from tests.fakes import FakeToolModel
 
@@ -91,10 +96,10 @@ def test_tool_error_is_sent_back_to_the_llm(monkeypatch):
     assert result["messages"][-1].content == "Not enough data"
 
 
-def test_each_agent_gets_only_its_tools():
-    assert AGENT_SPECS[ANALYSIS_AGENT_NODE].tools == MARKET_TOOLS
-    assert AGENT_SPECS[RULES_AGENT_NODE].tools == RULES_TOOLS
-    assert TOOLS == [*MARKET_TOOLS, *RULES_TOOLS]
+def test_each_agent_gets_its_tools_plus_memory():
+    assert AGENT_SPECS[ANALYSIS_AGENT_NODE].tools == [*MARKET_TOOLS, *MEMORY_TOOLS]
+    assert AGENT_SPECS[RULES_AGENT_NODE].tools == [*RULES_TOOLS, *MEMORY_TOOLS]
+    assert TOOLS == [*MARKET_TOOLS, *RULES_TOOLS, *MEMORY_TOOLS]
 
 
 def test_every_route_has_a_plan_of_known_nodes():
