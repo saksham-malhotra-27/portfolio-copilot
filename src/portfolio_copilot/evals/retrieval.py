@@ -6,13 +6,13 @@ from typing import Protocol
 import pandas as pd
 
 from portfolio_copilot.config import RagEvalSettings
+from portfolio_copilot.evals.common import OVERALL_LABEL, summarize_by_group
 from portfolio_copilot.models.circulars.documents import SearchResult
 from portfolio_copilot.models.evals.retrieval import (
     EvalQuestion,
     MetricSummary,
     QuestionResult,
 )
-from portfolio_copilot.services.evals.common import OVERALL_LABEL, summarize_by_group
 
 __all__ = ["OVERALL_LABEL"]
 

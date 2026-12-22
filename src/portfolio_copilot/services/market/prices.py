@@ -27,10 +27,11 @@ def get_cached_prices(
     refresh_error = None
     if not is_fresh(source, symbol):
         try:
-            name, prices = fetch()
-            save_prices(source, symbol, name, prices)
+            name, fetched_prices = fetch()
         except refresh_errors as error:
             refresh_error = error
+        else:
+            save_prices(source, symbol, name, fetched_prices)
 
     prices = load_prices(source, symbol)
     if not prices and refresh_error:

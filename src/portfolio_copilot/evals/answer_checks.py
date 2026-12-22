@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any, Protocol
 
+from portfolio_copilot.constants import LIST_SEPARATOR
 from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     CheckName,
@@ -25,7 +26,6 @@ CIRCULAR_NUMBER_FIELD = "circular_number"
 # Half a unit of the last printed digit, so 12.3% matches 12.34 but not 12.4.
 ROUNDING_SHARE = Decimal("0.5")
 FLOAT_SLACK = 1e-9
-LIST_SEPARATOR = ", "
 
 MISSING_TOOLS_REASON = "Not called: {tools}"
 NO_TOOLS_EXPECTED_REASON = "The case expects no tools."

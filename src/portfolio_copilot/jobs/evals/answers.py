@@ -6,6 +6,21 @@ import logging
 from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import LLMProvider, get_settings
+from portfolio_copilot.constants import LIST_SEPARATOR
+from portfolio_copilot.evals.answer_checks import CODE_CHECKS
+from portfolio_copilot.evals.answer_judge import build_judge_checks
+from portfolio_copilot.evals.answers import (
+    JUDGE_CHECKS,
+    build_check_registry,
+    evaluate_answer_case,
+    find_failures,
+    needs_judge,
+    parse_answer_cases,
+    require_registered_checks,
+    summarize_answers,
+)
+from portfolio_copilot.evals.common import Pacer, select_cases
+from portfolio_copilot.evals.runner import EvalConversation
 from portfolio_copilot.jobs.evals.common import (
     ESTIMATED_LLM_CALLS_PER_TURN,
     NO_CASES_NOTE,
@@ -24,20 +39,6 @@ from portfolio_copilot.models.evals.answers import (
     AnswerSummary,
     CheckName,
 )
-from portfolio_copilot.services.evals.answer_checks import CODE_CHECKS
-from portfolio_copilot.services.evals.answer_judge import build_judge_checks
-from portfolio_copilot.services.evals.answers import (
-    JUDGE_CHECKS,
-    build_check_registry,
-    evaluate_answer_case,
-    find_failures,
-    needs_judge,
-    parse_answer_cases,
-    require_registered_checks,
-    summarize_answers,
-)
-from portfolio_copilot.services.evals.common import Pacer, select_cases
-from portfolio_copilot.services.evals.runner import EvalConversation
 
 EVAL_NAME = "answer-eval"
 # The answer eval's cases use one placeholder user; memory has its own eval.
@@ -52,7 +53,6 @@ NOT_RUN = "-"
 QUESTION_PREVIEW_CHARS = 100
 ANSWER_PREVIEW_CHARS = 300
 LINE_SEPARATOR = "\n"
-LIST_SEPARATOR = ", "
 
 TITLE = (
     "Answer eval: {case_count} cases, {provider} {model}, judge {judge}, "

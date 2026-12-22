@@ -13,6 +13,18 @@ from portfolio_copilot.agents.supervisor import build_router
 from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
+from portfolio_copilot.constants import LIST_SEPARATOR
+from portfolio_copilot.evals.common import Pacer
+from portfolio_copilot.evals.routing import (
+    UNREADABLE_LABEL,
+    RouteDecider,
+    build_confusion,
+    evaluate_cases,
+    find_misses,
+    parse_routing_cases,
+    select_cases,
+    summarize_routing,
+)
 from portfolio_copilot.jobs.evals.common import (
     NO_CASES_NOTE,
     TRACING_NOTE,
@@ -25,17 +37,6 @@ from portfolio_copilot.jobs.evals.common import (
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.agents.routing import Route, RouteDecision
 from portfolio_copilot.models.evals.routing import RoutingResult, RoutingSummary
-from portfolio_copilot.services.evals.common import Pacer
-from portfolio_copilot.services.evals.routing import (
-    UNREADABLE_LABEL,
-    RouteDecider,
-    build_confusion,
-    evaluate_cases,
-    find_misses,
-    parse_routing_cases,
-    select_cases,
-    summarize_routing,
-)
 
 EVAL_NAME = "routing-eval"
 
@@ -48,7 +49,6 @@ QUESTION_PREVIEW_CHARS = 100
 
 CONFUSION_COLUMNS = [*Route, UNREADABLE_LABEL]
 LINE_SEPARATOR = "\n"
-LIST_SEPARATOR = ", "
 
 TITLE = (
     "Routing eval: {case_count} cases, {repeats} run(s) each, {provider} {model}, "

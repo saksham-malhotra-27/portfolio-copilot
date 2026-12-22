@@ -106,3 +106,16 @@ def test_unlisted_error_propagates(store):
         price_service.get_cached_prices(
             Source.MUTUAL_FUND, SYMBOL, fetch, (ValueError,)
         )
+
+
+def test_save_errors_are_not_hidden_by_the_cache_fallback(store, monkeypatch):
+    store(is_fresh=False, prices=CACHED)
+
+    def fail_to_save(*_args) -> None:
+        raise RuntimeError("database write failed")
+
+    monkeypatch.setattr(price_service, "save_prices", fail_to_save)
+
+    # Even with every error listed as a refresh error, a failed save still raises.
+    with pytest.raises(RuntimeError, match="database write failed"):
+        price_service.get_cached_prices(Source.STOCK, SYMBOL, _fetch_ok, (Exception,))

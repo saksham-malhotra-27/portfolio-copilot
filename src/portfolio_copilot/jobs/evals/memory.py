@@ -6,6 +6,14 @@ import logging
 from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
+from portfolio_copilot.evals.common import Pacer, select_cases
+from portfolio_copilot.evals.memory import (
+    evaluate_memory_case,
+    find_memory_failures,
+    parse_memory_cases,
+    summarize_memory,
+)
+from portfolio_copilot.evals.runner import EvalConversation
 from portfolio_copilot.jobs.evals.common import (
     ESTIMATED_LLM_CALLS_PER_TURN,
     NO_CASES_NOTE,
@@ -19,14 +27,6 @@ from portfolio_copilot.jobs.evals.common import (
 )
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.evals.memory import MemoryResult, MemorySummary
-from portfolio_copilot.services.evals.common import Pacer, select_cases
-from portfolio_copilot.services.evals.memory import (
-    evaluate_memory_case,
-    find_memory_failures,
-    parse_memory_cases,
-    summarize_memory,
-)
-from portfolio_copilot.services.evals.runner import EvalConversation
 
 EVAL_NAME = "memory-eval"
 

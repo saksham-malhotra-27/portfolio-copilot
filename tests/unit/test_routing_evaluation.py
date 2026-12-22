@@ -8,17 +8,8 @@ from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import ValidationError
 
 from portfolio_copilot.config import RoutingEvalSettings
-from portfolio_copilot.jobs.evals import common as eval_job_common
-from portfolio_copilot.jobs.evals import routing as routing_job
-from portfolio_copilot.models.agents.routing import Route, RouteDecision
-from portfolio_copilot.models.evals.routing import (
-    RoutingCase,
-    RoutingResult,
-    Speaker,
-    Turn,
-)
-from portfolio_copilot.services.evals import common as eval_common
-from portfolio_copilot.services.evals.routing import (
+from portfolio_copilot.evals import common as eval_common
+from portfolio_copilot.evals.routing import (
     OVERALL_LABEL,
     UNREADABLE_LABEL,
     build_case_messages,
@@ -28,6 +19,15 @@ from portfolio_copilot.services.evals.routing import (
     parse_routing_cases,
     select_cases,
     summarize_routing,
+)
+from portfolio_copilot.jobs.evals import common as eval_job_common
+from portfolio_copilot.jobs.evals import routing as routing_job
+from portfolio_copilot.models.agents.routing import Route, RouteDecision
+from portfolio_copilot.models.evals.routing import (
+    RoutingCase,
+    RoutingResult,
+    Speaker,
+    Turn,
 )
 from tests.fakes import FakeToolModel
 

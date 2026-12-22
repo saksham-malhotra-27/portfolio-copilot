@@ -6,7 +6,12 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.store.base import BaseStore
 
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.constants import CONFIGURABLE_KEY, JSON_DUMP_MODE, USER_ID_KEY
+from portfolio_copilot.constants import (
+    CONFIGURABLE_KEY,
+    JSON_DUMP_MODE,
+    LIST_SEPARATOR,
+    USER_ID_KEY,
+)
 from portfolio_copilot.models.memory.profile import Holding, RiskAppetite, UserProfile
 
 # Profiles live at ("users", user_id) under the key "profile".
@@ -22,7 +27,6 @@ MANY_MATCHES_MESSAGE = (
     "'{query}' matches several saved {label}s: {matches}. Be more specific."
 )
 NOTHING_SAVED = "nothing"
-LIST_SEPARATOR = ", "
 
 
 def get_user_id(config: RunnableConfig) -> str:
@@ -113,7 +117,8 @@ def _find_single_match[ItemT](
     return match_indexes[0]
 
 
-def _matches_holding(holding: Holding, query: str) -> bool:
+def matches_holding(holding: Holding, query: str) -> bool:
+    """True when the identifier equals the query or the name contains it, ignoring case."""
     folded_query = query.casefold()
     is_identifier_match = (
         holding.identifier is not None and holding.identifier.casefold() == folded_query
@@ -125,7 +130,7 @@ def without_holding(profile: UserProfile, query: str) -> UserProfile:
     """A copy without the one holding whose name contains the query or whose identifier equals it."""
     index = _find_single_match(
         profile.holdings,
-        lambda holding: _matches_holding(holding, query),
+        lambda holding: matches_holding(holding, query),
         lambda holding: holding.name,
         query,
         HOLDING_LABEL,

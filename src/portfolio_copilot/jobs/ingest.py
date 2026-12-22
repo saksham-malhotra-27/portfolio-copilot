@@ -4,13 +4,9 @@ import argparse
 import logging
 
 from portfolio_copilot.clients.circulars.sources import get_source
-from portfolio_copilot.clients.http import get_http_client
 from portfolio_copilot.clients.llm.embeddings import get_embedder
-from portfolio_copilot.repositories.circulars.store import (
-    close_chunk_store,
-    get_chunk_store,
-)
-from portfolio_copilot.repositories.pool import get_pool
+from portfolio_copilot.lifecycle import close_resources
+from portfolio_copilot.repositories.circulars.store import get_chunk_store
 from portfolio_copilot.services.circulars.ingestion import ingest_circulars
 
 SUMMARY_NOTE = (
@@ -40,11 +36,4 @@ def run_ingestion() -> None:
         )
         print(SUMMARY_NOTE.format(**summary.model_dump()))
     finally:
-        _close_ingestion_resources()
-
-
-def _close_ingestion_resources() -> None:
-    """Close only what ingestion opens, without loading the agent's checkpointer."""
-    get_pool().close()
-    close_chunk_store()
-    get_http_client().close()
+        close_resources()

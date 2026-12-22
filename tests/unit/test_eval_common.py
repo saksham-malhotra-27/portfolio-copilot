@@ -3,7 +3,7 @@
 import pytest
 from pydantic import BaseModel, TypeAdapter
 
-from portfolio_copilot.services.evals import common as eval_common
+from portfolio_copilot.evals import common as eval_common
 
 
 class _Case(BaseModel):

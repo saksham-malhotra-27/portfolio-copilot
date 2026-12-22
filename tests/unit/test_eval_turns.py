@@ -8,6 +8,10 @@ import pytest
 import yaml
 from langchain_core.messages import AIMessage
 
+from portfolio_copilot.evals import answers as answer_evaluation
+from portfolio_copilot.evals import memory as memory_evaluation
+from portfolio_copilot.evals.answer_checks import CODE_CHECKS
+from portfolio_copilot.evals.runner import EvalConversation
 from portfolio_copilot.jobs.evals import answers as answers_job
 from portfolio_copilot.jobs.evals import memory as memory_job
 from portfolio_copilot.models.agents.routing import Route, RouteDecision
@@ -18,10 +22,6 @@ from portfolio_copilot.models.evals.answers import (
 )
 from portfolio_copilot.models.evals.memory import MemoryCase, MemoryStep
 from portfolio_copilot.models.market.prices import PricePoint
-from portfolio_copilot.services.evals import answers as answer_evaluation
-from portfolio_copilot.services.evals import memory as memory_evaluation
-from portfolio_copilot.services.evals.answer_checks import CODE_CHECKS
-from portfolio_copilot.services.evals.runner import EvalConversation
 from portfolio_copilot.tools import market
 from portfolio_copilot.tools.toolsets import TOOLS
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT

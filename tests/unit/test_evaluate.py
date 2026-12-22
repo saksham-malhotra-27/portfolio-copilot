@@ -4,20 +4,20 @@ import pandas as pd
 import pytest
 
 from portfolio_copilot.config import RagEvalSettings
-from portfolio_copilot.jobs.evals.retrieval import format_misses, format_report
-from portfolio_copilot.models.circulars.documents import SearchResult
-from portfolio_copilot.models.evals.retrieval import (
-    EvalQuestion,
-    MetricSummary,
-    QuestionResult,
-)
-from portfolio_copilot.services.evals.retrieval import (
+from portfolio_copilot.evals.retrieval import (
     OVERALL_LABEL,
     evaluate_questions,
     find_first_relevant_rank,
     rank_circulars,
     select_eval_questions,
     summarize_results,
+)
+from portfolio_copilot.jobs.evals.retrieval import format_misses, format_report
+from portfolio_copilot.models.circulars.documents import SearchResult
+from portfolio_copilot.models.evals.retrieval import (
+    EvalQuestion,
+    MetricSummary,
+    QuestionResult,
 )
 
 

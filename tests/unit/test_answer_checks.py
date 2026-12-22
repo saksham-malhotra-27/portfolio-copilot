@@ -4,6 +4,11 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.runnables import RunnableLambda
 from pydantic import Field
 
+from portfolio_copilot.evals import answer_checks
+from portfolio_copilot.evals.answer_judge import (
+    JudgeVerdict,
+    build_judge_checks,
+)
 from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     AnswerExpectation,
@@ -11,11 +16,6 @@ from portfolio_copilot.models.evals.answers import (
     CheckStatus,
 )
 from portfolio_copilot.models.evals.runs import ToolCallRecord, TurnRecord
-from portfolio_copilot.services.evals import answer_checks
-from portfolio_copilot.services.evals.answer_judge import (
-    JudgeVerdict,
-    build_judge_checks,
-)
 
 CIRCULAR = "SEBI/HO/IMD/IMD-PoD-1/P/CIR/2025/26"
 PERFORMANCE_OUTPUT = {
@@ -178,3 +178,19 @@ def test_grounded_judge_sees_the_passages():
 
     assert result.status == CheckStatus.PASSED
     assert CIRCULAR in seen_inputs[0]
+
+
+def test_judge_error_skips_the_check_instead_of_failing_the_case():
+    class FailingJudge(GenericFakeChatModel):
+        def with_structured_output(self, schema, **kwargs):
+            def _judge(_messages):
+                raise RuntimeError("rate limited\nretry later")
+
+            return RunnableLambda(_judge)
+
+    no_advice, _ = build_judge_checks(FailingJudge(messages=iter([])))
+
+    result = no_advice.run(_case(), _turn("Numbers only."))
+
+    assert result.status == CheckStatus.SKIPPED
+    assert result.reason == "The judge call failed: RuntimeError: rate limited"

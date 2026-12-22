@@ -25,6 +25,12 @@ MESSAGES_KEY = "messages"
 # Key of the payload the human node sends with interrupt().
 QUESTION_KEY = "question"
 
+# Joins names in messages and reports.
+LIST_SEPARATOR = ", "
+
+# Key of the parsed object in with_structured_output(include_raw=True) results.
+PARSED_KEY = "parsed"
+
 # Run config keys LangChain reads for callback handlers and run metadata.
 CALLBACKS_KEY = "callbacks"
 METADATA_KEY = "metadata"

@@ -2,6 +2,13 @@
 
 from pydantic import TypeAdapter
 
+from portfolio_copilot.constants import LIST_SEPARATOR
+from portfolio_copilot.evals.common import (
+    describe_run_error,
+    parse_cases,
+    summarize_by_group,
+)
+from portfolio_copilot.evals.runner import EvalConversation
 from portfolio_copilot.models.evals.memory import (
     ExpectedProfile,
     MemoryCase,
@@ -9,14 +16,8 @@ from portfolio_copilot.models.evals.memory import (
     MemorySummary,
 )
 from portfolio_copilot.models.memory.profile import Holding, UserProfile
-from portfolio_copilot.services.evals.common import (
-    describe_run_error,
-    parse_cases,
-    summarize_by_group,
-)
-from portfolio_copilot.services.evals.runner import EvalConversation
+from portfolio_copilot.services.memory.profile import matches_holding
 
-LIST_SEPARATOR = ", "
 NONE_SAVED = "none"
 FIELD_MISMATCH = "{field}: expected {expected}, saved {saved}"
 HOLDING_MATCH_COUNT = "holding '{expected}' matches {count} saved holdings ({saved})"
@@ -35,15 +36,6 @@ _CASES_ADAPTER = TypeAdapter(list[MemoryCase])
 def parse_memory_cases(raw_cases: object) -> list[MemoryCase]:
     """Validate loaded case data, rejecting repeated case ids."""
     return parse_cases(_CASES_ADAPTER, raw_cases)
-
-
-def _matches_holding(holding: Holding, expected: str) -> bool:
-    folded_expected = expected.casefold()
-    is_identifier_match = (
-        holding.identifier is not None
-        and holding.identifier.casefold() == folded_expected
-    )
-    return is_identifier_match or folded_expected in holding.name.casefold()
 
 
 def _describe_holdings(holdings: list[Holding]) -> str:
@@ -68,7 +60,7 @@ def _compare_holdings(expected: tuple[str, ...], holdings: list[Holding]) -> lis
     problems = []
     for expected_holding in expected:
         match_count = sum(
-            _matches_holding(holding, expected_holding) for holding in holdings
+            matches_holding(holding, expected_holding) for holding in holdings
         )
         if match_count != 1:
             problems.append(

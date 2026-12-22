@@ -2,6 +2,13 @@
 
 from pydantic import TypeAdapter
 
+from portfolio_copilot.evals.answer_checks import AnswerCheck
+from portfolio_copilot.evals.common import (
+    describe_run_error,
+    parse_cases,
+    summarize_by_group,
+)
+from portfolio_copilot.evals.runner import EvalConversation
 from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     AnswerResult,
@@ -9,13 +16,6 @@ from portfolio_copilot.models.evals.answers import (
     CheckName,
     CheckStatus,
 )
-from portfolio_copilot.services.evals.answer_checks import AnswerCheck
-from portfolio_copilot.services.evals.common import (
-    describe_run_error,
-    parse_cases,
-    summarize_by_group,
-)
-from portfolio_copilot.services.evals.runner import EvalConversation
 
 # The single thread every answer case runs in.
 ANSWER_THREAD = "main"

@@ -6,6 +6,12 @@ from collections.abc import Callable, Iterable
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from pydantic import TypeAdapter
 
+from portfolio_copilot.evals.common import (
+    OVERALL_LABEL,
+    parse_cases,
+    select_cases,
+    summarize_by_group,
+)
 from portfolio_copilot.models.agents.routing import RouteDecision
 from portfolio_copilot.models.evals.routing import (
     RoutingCase,
@@ -13,12 +19,6 @@ from portfolio_copilot.models.evals.routing import (
     RoutingSummary,
     Speaker,
     Turn,
-)
-from portfolio_copilot.services.evals.common import (
-    OVERALL_LABEL,
-    parse_cases,
-    select_cases,
-    summarize_by_group,
 )
 
 __all__ = ["OVERALL_LABEL", "select_cases"]

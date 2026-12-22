@@ -11,12 +11,10 @@ from portfolio_copilot.constants import (
     ANALYSIS_AGENT_NODE,
     GENERAL_AGENT_NODE,
     OUT_OF_SCOPE_NODE,
+    PARSED_KEY,
     RULES_AGENT_NODE,
 )
 from portfolio_copilot.models.agents.routing import Route, RouteDecision
-
-PARSED_KEY = "parsed"
-
 
 # Agents that run for each route, in order.
 ROUTE_PLANS = {

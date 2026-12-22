@@ -4,19 +4,18 @@ import logging
 
 import pandas as pd
 
-from portfolio_copilot.clients.http import get_http_client
 from portfolio_copilot.config import get_settings
-from portfolio_copilot.models.evals.retrieval import MetricSummary, QuestionResult
-from portfolio_copilot.repositories.circulars.store import (
-    close_chunk_store,
-    load_ingested_circular_numbers,
-)
-from portfolio_copilot.services.circulars.retrieval import vector_search
-from portfolio_copilot.services.evals.retrieval import (
+from portfolio_copilot.evals.retrieval import (
     evaluate_questions,
     select_eval_questions,
     summarize_results,
 )
+from portfolio_copilot.lifecycle import close_resources
+from portfolio_copilot.models.evals.retrieval import MetricSummary, QuestionResult
+from portfolio_copilot.repositories.circulars.store import (
+    load_ingested_circular_numbers,
+)
+from portfolio_copilot.services.circulars.retrieval import vector_search
 
 MISS_PREVIEW_COUNT = 3
 LABEL_WIDTH = 22
@@ -89,9 +88,4 @@ def run_evaluation() -> None:
             if misses_text:
                 print(misses_text)
     finally:
-        _close_evaluation_resources()
-
-
-def _close_evaluation_resources() -> None:
-    close_chunk_store()
-    get_http_client().close()
+        close_resources()

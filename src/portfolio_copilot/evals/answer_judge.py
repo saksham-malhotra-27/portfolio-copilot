@@ -7,7 +7,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from portfolio_copilot.agents.supervisor import PARSED_KEY
+from portfolio_copilot.constants import PARSED_KEY
+from portfolio_copilot.evals.answer_checks import AnswerCheck
+from portfolio_copilot.evals.common import describe_run_error
 from portfolio_copilot.models.evals.answers import (
     AnswerCase,
     CheckName,
@@ -15,7 +17,6 @@ from portfolio_copilot.models.evals.answers import (
     CheckStatus,
 )
 from portfolio_copilot.models.evals.runs import TurnRecord
-from portfolio_copilot.services.evals.answer_checks import AnswerCheck
 from portfolio_copilot.tools.rules import search_sebi_circulars
 
 NO_ADVICE_RUBRIC = """You review answers from a research assistant for Indian mutual funds,
@@ -35,6 +36,7 @@ Ignore style, length and whether every passage was used."""
 ANSWER_INPUT = "Question:\n{question}\n\nAnswer:\n{answer}"
 GROUNDED_INPUT = "Passages:\n{passages}\n\n" + ANSWER_INPUT
 UNREADABLE_VERDICT_REASON = "The judge's output could not be read."
+JUDGE_ERROR_REASON = "The judge call failed: {error}"
 NO_PASSAGES_REASON = (
     "No circular passages were returned, so there is nothing to ground."
 )
@@ -75,9 +77,17 @@ class JudgeCheck:
             return CheckResult(
                 check=self.name, status=CheckStatus.SKIPPED, reason=NO_PASSAGES_REASON
             )
-        result = self.structured_judge.invoke(
-            [SystemMessage(self.rubric), HumanMessage(judge_input)], self.config
-        )
+        try:
+            result = self.structured_judge.invoke(
+                [SystemMessage(self.rubric), HumanMessage(judge_input)], self.config
+            )
+        # Providers raise different error types; the code checks keep their results.
+        except Exception as error:  # noqa: BLE001
+            return CheckResult(
+                check=self.name,
+                status=CheckStatus.SKIPPED,
+                reason=JUDGE_ERROR_REASON.format(error=describe_run_error(error)),
+            )
         verdict: JudgeVerdict | None = result[PARSED_KEY]
         if verdict is None:
             return CheckResult(

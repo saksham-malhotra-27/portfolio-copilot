@@ -129,17 +129,17 @@ src/portfolio_copilot/
 │   ├── market/         # prices, scheme search, returns, risk, rankings
 │   ├── circulars/      # chunking, ingestion, retrieval
 │   ├── memory/         # user profile updates
-│   ├── llm/            # provider and model selection
-│   └── evals/          # shared eval helpers, turn runner, retrieval, routing, answer and memory evals
+│   └── llm/            # provider and model selection
 ├── tools/         # LangChain tools the agents call, thin wrappers over services, including memory tools
 ├── agents/        # prompts, supervisor, agent subgraphs, app graph
+├── evals/         # eval scoring: shared helpers, turn runner, retrieval, routing, answer and memory evals
 ├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval, routing, answer and memory evals
 ├── cli/           # terminal chat, the model picker and memory commands
 ├── config.py      # settings grouped by component
 └── constants.py   # values shared across layers
 ```
 
-Each layer only imports from the layers listed above it, so tools call services, and services call clients and repositories. Inside a layer, code is grouped by context, so a new feature for circulars goes in `services/circulars/` and `repositories/circulars/`.
+Each layer only imports from the layers listed above it, so tools call services, and services call clients and repositories. `evals/` sits above `agents/`, because it runs the real graph and reads tool outputs. Inside a layer, code is grouped by context, so a new feature for circulars goes in `services/circulars/` and `repositories/circulars/`.
 
 ---
 

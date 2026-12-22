@@ -83,7 +83,7 @@ class ChunkStore(Protocol):
 
 
 class PostgresChunkStore:
-    """Documents, sections and chunks in the Postgres tables from circular_schema.py."""
+    """Documents, sections and chunks in the Postgres tables from schema.py."""
 
     def __init__(self, pool: ConnectionPool) -> None:
         self.pool = pool
