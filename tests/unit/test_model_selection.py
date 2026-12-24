@@ -6,7 +6,7 @@ from portfolio_copilot.cli import model_picker
 from portfolio_copilot.clients.llm import chat_models as llm_factory
 from portfolio_copilot.clients.llm.chat_models import PROVIDERS, MissingApiKeyError
 from portfolio_copilot.config import LLMProvider, Settings
-from portfolio_copilot.models.llm.model_options import ModelOption
+from portfolio_copilot.models.llm.model_options import ModelChoice, ModelOption
 from portfolio_copilot.services.llm import model_selection
 
 MODELS = [
@@ -83,24 +83,25 @@ def fake_catalog(monkeypatch):
 def test_picker_filters_then_picks_by_number(fake_catalog, answer_with):
     answer_with("1", "claude", "1")
 
-    assert model_picker.pick_model() == (
-        LLMProvider.OPENROUTER,
-        "anthropic/claude-haiku-5.5",
+    assert model_picker.pick_model() == ModelChoice(
+        provider=LLMProvider.OPENROUTER, model="anthropic/claude-haiku-5.5"
     )
 
 
 def test_picker_reasks_on_bad_numbers(fake_catalog, answer_with):
     answer_with("7", "1", "9", "3")
 
-    assert model_picker.pick_model() == (LLMProvider.OPENROUTER, "openai/gpt-6-luna")
+    assert model_picker.pick_model() == ModelChoice(
+        provider=LLMProvider.OPENROUTER, model="openai/gpt-6-luna"
+    )
 
 
 def test_picker_enter_uses_default_model(fake_catalog, answer_with):
     answer_with("1", "")
 
-    assert model_picker.pick_model() == (
-        LLMProvider.OPENROUTER,
-        PROVIDERS[LLMProvider.OPENROUTER].default_model,
+    assert model_picker.pick_model() == ModelChoice(
+        provider=LLMProvider.OPENROUTER,
+        model=PROVIDERS[LLMProvider.OPENROUTER].default_model,
     )
 
 
@@ -133,7 +134,59 @@ def test_find_model_by_id_ignores_case():
 def test_picker_exact_id_selects_without_a_number(fake_catalog, answer_with):
     answer_with("1", "anthropic/claude-haiku-5.5")
 
-    assert model_picker.pick_model() == (
-        LLMProvider.OPENROUTER,
-        "anthropic/claude-haiku-5.5",
+    assert model_picker.pick_model() == ModelChoice(
+        provider=LLMProvider.OPENROUTER, model="anthropic/claude-haiku-5.5"
+    )
+
+
+OPENROUTER_LITE = ModelChoice(
+    provider=LLMProvider.OPENROUTER, model="google/gemini-3.5-flash-lite"
+)
+
+
+def test_router_uses_the_agents_model_unless_set():
+    same = model_selection.resolve_router_choice(OPENROUTER_LITE, None, None)
+    other_model = model_selection.resolve_router_choice(
+        OPENROUTER_LITE, None, "openai/gpt-6-luna"
+    )
+    other_provider = model_selection.resolve_router_choice(
+        OPENROUTER_LITE, LLMProvider.GOOGLE, None
+    )
+
+    assert same == OPENROUTER_LITE
+    assert other_model == ModelChoice(
+        provider=LLMProvider.OPENROUTER, model="openai/gpt-6-luna"
+    )
+    assert other_provider == ModelChoice(
+        provider=LLMProvider.GOOGLE,
+        model=PROVIDERS[LLMProvider.GOOGLE].default_model,
+    )
+
+
+def test_router_llm_is_reused_for_the_same_choice(monkeypatch):
+    created = []
+    monkeypatch.setattr(model_selection, "create_chat_model", created.append)
+    main_llm = object()
+    other = ModelChoice(provider=LLMProvider.OPENROUTER, model="openai/gpt-6-luna")
+
+    reused = model_selection.create_router_llm(
+        main_llm, OPENROUTER_LITE, OPENROUTER_LITE
+    )
+    model_selection.create_router_llm(main_llm, OPENROUTER_LITE, other)
+
+    assert reused is main_llm
+    assert created == [other]
+
+
+def test_router_picker_enter_keeps_the_agents_model(answer_with):
+    answer_with("")
+
+    assert model_picker.pick_router_model(OPENROUTER_LITE) == OPENROUTER_LITE
+
+
+def test_router_picker_can_pick_another_model(fake_catalog, answer_with):
+    answer_with("n", "1", "anthropic/claude-haiku-5.5")
+
+    assert model_picker.pick_router_model(OPENROUTER_LITE) == ModelChoice(
+        provider=LLMProvider.OPENROUTER, model="anthropic/claude-haiku-5.5"
     )

@@ -1,12 +1,13 @@
-"""Interactive provider and model choice from the providers' live model lists."""
+"""Interactive provider and model choice from the providers' live model lists, for the agents and the router."""
 
 import sys
 
 from portfolio_copilot.clients.llm.chat_models import PROVIDERS
 from portfolio_copilot.clients.llm.model_catalogs import MODEL_LIST_ERRORS
 from portfolio_copilot.config import LLMProvider
-from portfolio_copilot.models.llm.model_options import ModelOption
+from portfolio_copilot.models.llm.model_options import ModelChoice, ModelOption
 from portfolio_copilot.services.llm.model_selection import (
+    build_model_choice,
     build_provider_label,
     fetch_provider_models,
     filter_models,
@@ -36,6 +37,9 @@ MORE_MODELS_NOTE = "  ...and {hidden_count} more. Type words to narrow the list.
 MODEL_PROMPT = (
     "Model number, exact model id, words to filter, or Enter for {default_model}: "
 )
+ROUTER_PROMPT = "Route questions with {model} too? Enter for yes, n to pick another: "
+ROUTER_HEADER = "Router model, which picks the agents for each question:"
+PICK_ANOTHER_ANSWERS = {"n", "no"}
 
 
 def _read_number(prompt: str, count: int) -> int:
@@ -119,7 +123,7 @@ def _pick_model_id(models: list[ModelOption], default_model: str) -> str:
         _print_models(listed_models, query)
 
 
-def pick_model() -> tuple[LLMProvider, str]:
+def pick_model() -> ModelChoice:
     """Asks for a provider with a key, then for one of its live models."""
     provider = _pick_provider()
     label = build_provider_label(provider)
@@ -131,4 +135,14 @@ def pick_model() -> tuple[LLMProvider, str]:
     if not models:
         sys.exit(NO_MODELS_MESSAGE.format(label=label))
 
-    return provider, _pick_model_id(models, PROVIDERS[provider].default_model)
+    model = _pick_model_id(models, PROVIDERS[provider].default_model)
+    return build_model_choice(provider, model)
+
+
+def pick_router_model(main_choice: ModelChoice) -> ModelChoice:
+    """Asks whether the router uses the agents' model, and picks another one if not."""
+    answer = input(ROUTER_PROMPT.format(model=main_choice.model)).strip().lower()
+    if answer not in PICK_ANOTHER_ANSWERS:
+        return main_choice
+    print(ROUTER_HEADER)
+    return pick_model()

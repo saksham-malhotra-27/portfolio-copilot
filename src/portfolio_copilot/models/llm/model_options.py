@@ -1,6 +1,8 @@
-"""Chat models a provider offers."""
+"""Chat models a provider offers, and the model chosen for a job."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
+from portfolio_copilot.config import LLMProvider
 
 
 class ModelOption(BaseModel):
@@ -12,3 +14,12 @@ class ModelOption(BaseModel):
     # USD per million tokens, set only when the provider's list carries prices.
     input_price_per_million: float | None = None
     output_price_per_million: float | None = None
+
+
+class ModelChoice(BaseModel):
+    """A provider and one of its model ids, such as the agents' or the router's model."""
+
+    model_config = ConfigDict(frozen=True)
+
+    provider: LLMProvider
+    model: str

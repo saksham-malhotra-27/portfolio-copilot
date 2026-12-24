@@ -30,6 +30,9 @@ class LLMSettings(BaseModel):
     provider: LLMProvider = LLMProvider.GOOGLE
     # None means the provider's default model.
     model: str | None = None
+    # Both None means the supervisor routes with the agents' model.
+    router_provider: LLMProvider | None = None
+    router_model: str | None = None
 
 
 class MemorySettings(BaseModel):

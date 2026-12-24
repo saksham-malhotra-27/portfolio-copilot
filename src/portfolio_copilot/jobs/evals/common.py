@@ -18,11 +18,19 @@ from portfolio_copilot.clients.tracing import (
 )
 from portfolio_copilot.config import LLMProvider, Settings
 from portfolio_copilot.constants import CALLBACKS_KEY, METADATA_KEY
+from portfolio_copilot.models.llm.model_options import ModelChoice
+from portfolio_copilot.services.llm.model_selection import (
+    build_model_choice,
+    create_chat_model,
+    create_router_llm,
+    resolve_router_choice,
+)
 
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
 CASES_FILE_ENCODING = "utf-8"
 TRACING_NOTE = "Langfuse session: {run_id}"
 NO_CASES_NOTE = "No cases match tag {tag!r}."
+ROUTER_NOTE = "Router: {provider} {model}"
 # Router call plus an agent call before and after one round of tools.
 ESTIMATED_LLM_CALLS_PER_TURN = 3
 
@@ -40,6 +48,52 @@ def add_model_arguments(parser: argparse.ArgumentParser, settings: Settings) -> 
         default=settings.llm.model,
         help="Defaults to the provider's default model",
     )
+
+
+def add_router_arguments(parser: argparse.ArgumentParser, settings: Settings) -> None:
+    """The --router-provider and --router-model flags for evals that run the whole graph."""
+    parser.add_argument(
+        "--router-provider",
+        type=LLMProvider,
+        choices=list(LLMProvider),
+        default=settings.llm.router_provider,
+        help="Defaults to --provider",
+    )
+    parser.add_argument(
+        "--router-model",
+        default=settings.llm.router_model,
+        help="Defaults to the agents' model",
+    )
+
+
+def resolve_graph_choices(args: argparse.Namespace) -> tuple[ModelChoice, ModelChoice]:
+    """The agents' model and the router's model from the parsed flags."""
+    main_choice = build_model_choice(args.provider, args.model)
+    router_choice = resolve_router_choice(
+        main_choice, args.router_provider, args.router_model
+    )
+    return main_choice, router_choice
+
+
+def print_router_note(main_choice: ModelChoice, router_choice: ModelChoice) -> None:
+    """Names the router's model when it differs from the agents' model."""
+    if router_choice != main_choice:
+        print(
+            ROUTER_NOTE.format(
+                provider=router_choice.provider.value, model=router_choice.model
+            )
+        )
+
+
+def create_graph_llms_or_exit(
+    main_choice: ModelChoice, router_choice: ModelChoice
+) -> tuple[BaseChatModel, BaseChatModel]:
+    """The agents' and the router's chat models, or a clean exit naming a missing key."""
+    try:
+        llm = create_chat_model(main_choice)
+        return llm, create_router_llm(llm, main_choice, router_choice)
+    except MissingApiKeyError as error:
+        sys.exit(str(error))
 
 
 def build_run_id(eval_name: str) -> str:

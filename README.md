@@ -35,7 +35,7 @@ Research only, not financial advice.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
 - **Long-term memory**: your name, holdings, risk appetite, horizon and answer preferences are saved in a Postgres LangGraph store and known in every new thread. The agent says what it saved; see or clear it with `--show-memory` and `--forget-memory`.
-- **Choice of LLM**: Gemini, Claude, OpenAI, Grok or any tool-calling model on OpenRouter (beta). `--pick-model` lists only providers with a key set, then that provider's live models, with prices for OpenRouter.
+- **Choice of LLM**: Gemini, Claude, OpenAI, Grok or any tool-calling model on OpenRouter (beta). `--pick-model` lists only providers with a key set, then that provider's live models, with prices for OpenRouter. The supervisor can route with a separate, cheaper model (`--router-provider`, `--router-model`, or the second question in `--pick-model`); by default it uses the agents' model.
 - **Price cache**: served from Postgres, refreshed when stale, with a fallback when an API fails.
 
 ### SEBI Circular Search
@@ -166,7 +166,7 @@ Each layer only imports from the layers listed above it, so tools call services,
 
 3. **Chat**
    ```bash
-   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --thread ID | --user ID
+   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --router-model NAME | --thread ID | --user ID
    uv run portfolio-copilot --show-memory   # or --forget-memory
    ```
 
@@ -200,7 +200,7 @@ Each layer only imports from the layers listed above it, so tools call services,
    ```
    Open http://localhost:3000 and log in as `admin@example.com` / `localpassword`. Each chat thread shows up as one session. Without the keys, tracing is off.
 
-Optional settings are grouped with `__`, for example `LLM__MODEL=...` or `EMBEDDING__TYPE=gemini`. See `src/portfolio_copilot/config.py`.
+Optional settings are grouped with `__`, for example `LLM__MODEL=...`, `LLM__ROUTER_MODEL=...` or `EMBEDDING__TYPE=gemini`. See `src/portfolio_copilot/config.py`.
 
 ---
 

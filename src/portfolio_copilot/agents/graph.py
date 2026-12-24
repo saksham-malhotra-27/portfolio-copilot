@@ -87,12 +87,14 @@ def build_graph(
     llm: BaseChatModel,
     checkpointer: BaseCheckpointSaver,
     store: BaseStore | None = None,
+    router_llm: BaseChatModel | None = None,
 ) -> CompiledStateGraph:
     """Compile the app graph for this model, saving every step with the checkpointer.
 
-    With a store, the agents remember user facts across threads.
+    With a store, the agents remember user facts across threads. Without a router_llm,
+    the supervisor routes with the agents' model.
     """
-    decide_route = build_router(llm)
+    decide_route = build_router(router_llm or llm)
 
     def _ask_human(state: CopilotState) -> dict:
         """Pause and wait for the user, showing the AI's last reply as the prompt."""

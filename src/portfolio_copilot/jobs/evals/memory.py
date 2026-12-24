@@ -3,7 +3,6 @@
 import argparse
 import logging
 
-from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.evals.common import Pacer, select_cases
@@ -19,11 +18,14 @@ from portfolio_copilot.jobs.evals.common import (
     NO_CASES_NOTE,
     TRACING_NOTE,
     add_model_arguments,
+    add_router_arguments,
     add_selection_arguments,
     build_run_id,
     build_tracing_config,
-    create_llm_or_exit,
+    create_graph_llms_or_exit,
     load_case_file,
+    print_router_note,
+    resolve_graph_choices,
 )
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.evals.memory import MemoryResult, MemorySummary
@@ -58,6 +60,7 @@ def _parse_args() -> argparse.Namespace:
         description="Check what scripted conversations save in long term memory"
     )
     add_model_arguments(parser, settings)
+    add_router_arguments(parser, settings)
     add_selection_arguments(
         parser,
         settings.memory_eval.cases_path,
@@ -129,28 +132,33 @@ def run_memory_evaluation() -> None:
 
     run_id = build_run_id(EVAL_NAME)
     tracing_config = build_tracing_config(EVAL_NAME, run_id)
-    model = resolve_model_name(args.provider, args.model)
+    main_choice, router_choice = resolve_graph_choices(args)
     turn_count = sum(len(case.steps) for case in cases)
     print(
         TITLE.format(
             case_count=len(cases),
             turn_count=turn_count,
-            provider=args.provider.value,
-            model=model,
+            provider=main_choice.provider.value,
+            model=main_choice.model,
             interval=args.interval,
         )
     )
+    print_router_note(main_choice, router_choice)
     print(COST_NOTE.format(calls=turn_count * ESTIMATED_LLM_CALLS_PER_TURN))
     if is_tracing_enabled():
         print(TRACING_NOTE.format(run_id=run_id))
 
-    llm = create_llm_or_exit(args.provider, model)
+    llm, router_llm = create_graph_llms_or_exit(main_choice, router_choice)
     pacer = Pacer(args.interval)
     results = []
     try:
         for number, case in enumerate(cases, start=1):
             conversation = EvalConversation(
-                llm, settings.memory_eval.user_id, tracing_config, pacer.wait
+                llm,
+                settings.memory_eval.user_id,
+                tracing_config,
+                pacer.wait,
+                router_llm,
             )
             result = evaluate_memory_case(case, conversation)
             results.append(result)

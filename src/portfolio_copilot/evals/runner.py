@@ -98,9 +98,10 @@ class EvalConversation:
         user_id: str,
         base_config: RunnableConfig,
         wait_for_turn: Callable[[], None],
+        router_llm: BaseChatModel | None = None,
     ) -> None:
         self.store = InMemoryStore()
-        self.app = build_graph(llm, InMemorySaver(), self.store)
+        self.app = build_graph(llm, InMemorySaver(), self.store, router_llm)
         self.user_id = user_id
         self.base_config = base_config
         self.wait_for_turn = wait_for_turn

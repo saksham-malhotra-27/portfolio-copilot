@@ -15,12 +15,8 @@ from portfolio_copilot.agents.graph import (
     get_pending_question,
 )
 from portfolio_copilot.cli.memory_commands import forget_memory, show_memory
-from portfolio_copilot.cli.model_picker import pick_model
-from portfolio_copilot.clients.llm.chat_models import (
-    MissingApiKeyError,
-    create_llm,
-    resolve_model_name,
-)
+from portfolio_copilot.cli.model_picker import pick_model, pick_router_model
+from portfolio_copilot.clients.llm.chat_models import MissingApiKeyError
 from portfolio_copilot.clients.tracing import (
     SESSION_ID_METADATA_KEY,
     build_tracing_callbacks,
@@ -40,10 +36,17 @@ from portfolio_copilot.constants import (
     USER_ID_KEY,
 )
 from portfolio_copilot.lifecycle import close_resources
+from portfolio_copilot.models.llm.model_options import ModelChoice
 from portfolio_copilot.repositories.conversations.checkpoints import get_checkpointer
 from portfolio_copilot.repositories.market.prices import init_price_tables
 from portfolio_copilot.repositories.memory.store import get_memory_store
-from portfolio_copilot.services.llm.model_selection import build_provider_label
+from portfolio_copilot.services.llm.model_selection import (
+    build_model_choice,
+    build_provider_label,
+    create_chat_model,
+    create_router_llm,
+    resolve_router_choice,
+)
 
 EXIT_COMMANDS = {"exit", "quit"}
 
@@ -61,6 +64,7 @@ USER_PROMPT = "\nYou: "
 TOOL_CALL_NOTE = "  [calling {name}]"
 ROUTE_NOTE = "  [route: {route}. {reason}]"
 MODEL_NOTE = "Model: {provider} {model}"
+ROUTER_NOTE = "Router: {provider} {model}"
 THREAD_NOTE = "Thread: {thread_id}\n"
 TRACING_NOTE = "Tracing: {base_url}"
 SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
@@ -81,9 +85,21 @@ def _parse_args() -> argparse.Namespace:
         help="Defaults to the provider's default model",
     )
     parser.add_argument(
+        "--router-provider",
+        type=LLMProvider,
+        choices=list(LLMProvider),
+        default=settings.llm.router_provider,
+        help="Provider for the supervisor's routing. Defaults to --provider",
+    )
+    parser.add_argument(
+        "--router-model",
+        default=settings.llm.router_model,
+        help="Model for the supervisor's routing. Defaults to the agents' model",
+    )
+    parser.add_argument(
         "--pick-model",
         action="store_true",
-        help="Choose a provider with a key, then a model from its live list",
+        help="Choose the agents' and the router's models from the providers' live lists",
     )
     parser.add_argument(
         "--thread",
@@ -172,6 +188,22 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
     return last_ai_text
 
 
+def _print_models(main_choice: ModelChoice, router_choice: ModelChoice) -> None:
+    """The agents' model, plus the router's when it is a different one."""
+    print(
+        MODEL_NOTE.format(
+            provider=build_provider_label(main_choice.provider), model=main_choice.model
+        )
+    )
+    if router_choice != main_choice:
+        print(
+            ROUTER_NOTE.format(
+                provider=build_provider_label(router_choice.provider),
+                model=router_choice.model,
+            )
+        )
+
+
 def _run_memory_command(args: argparse.Namespace) -> None:
     try:
         if args.show_memory:
@@ -188,11 +220,17 @@ def main() -> None:
         _run_memory_command(args)
         return
 
-    provider, model = args.provider, args.model
     try:
         if args.pick_model:
-            provider, model = pick_model()
-        llm = create_llm(provider, model)
+            main_choice = pick_model()
+            router_choice = pick_router_model(main_choice)
+        else:
+            main_choice = build_model_choice(args.provider, args.model)
+            router_choice = resolve_router_choice(
+                main_choice, args.router_provider, args.router_model
+            )
+        llm = create_chat_model(main_choice)
+        router_llm = create_router_llm(llm, main_choice, router_choice)
     except MissingApiKeyError as error:
         sys.exit(str(error))
     except KeyboardInterrupt:
@@ -200,18 +238,13 @@ def main() -> None:
 
     init_price_tables()
     checkpointer = get_checkpointer()
-    app = build_graph(llm, checkpointer, get_memory_store())
+    app = build_graph(llm, checkpointer, get_memory_store(), router_llm)
 
     thread_id = args.thread or str(uuid.uuid4())
     config = _build_config(thread_id, args.user)
     if is_tracing_enabled():
         print(TRACING_NOTE.format(base_url=get_settings().langfuse_base_url))
-    print(
-        MODEL_NOTE.format(
-            provider=build_provider_label(provider),
-            model=resolve_model_name(provider, model),
-        )
-    )
+    _print_models(main_choice, router_choice)
     print(THREAD_NOTE.format(thread_id=thread_id))
 
     try:

@@ -3,7 +3,6 @@
 import argparse
 import logging
 
-from portfolio_copilot.clients.llm.chat_models import resolve_model_name
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import LLMProvider, get_settings
 from portfolio_copilot.constants import LIST_SEPARATOR
@@ -26,11 +25,15 @@ from portfolio_copilot.jobs.evals.common import (
     NO_CASES_NOTE,
     TRACING_NOTE,
     add_model_arguments,
+    add_router_arguments,
     add_selection_arguments,
     build_run_id,
     build_tracing_config,
+    create_graph_llms_or_exit,
     create_llm_or_exit,
     load_case_file,
+    print_router_note,
+    resolve_graph_choices,
 )
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.evals.answers import (
@@ -79,6 +82,7 @@ def _parse_args() -> argparse.Namespace:
         description="Score real answers on labelled questions"
     )
     add_model_arguments(parser, settings)
+    add_router_arguments(parser, settings)
     parser.add_argument(
         "--judge-provider",
         type=LLMProvider,
@@ -180,7 +184,7 @@ def run_answer_evaluation() -> None:
 
     run_id = build_run_id(EVAL_NAME)
     tracing_config = build_tracing_config(EVAL_NAME, run_id)
-    model = resolve_model_name(args.provider, args.model)
+    main_choice, router_choice = resolve_graph_choices(args)
     is_judged = needs_judge(cases)
     judge_label = (
         JUDGE_LABEL.format(provider=args.judge_provider.value, model=args.judge_model)
@@ -190,12 +194,13 @@ def run_answer_evaluation() -> None:
     print(
         TITLE.format(
             case_count=len(cases),
-            provider=args.provider.value,
-            model=model,
+            provider=main_choice.provider.value,
+            model=main_choice.model,
             judge=judge_label,
             interval=args.interval,
         )
     )
+    print_router_note(main_choice, router_choice)
     total_calls, turn_count, judge_calls = estimate_llm_calls(cases)
     print(
         COST_NOTE.format(calls=total_calls, turns=turn_count, judge_calls=judge_calls)
@@ -203,7 +208,7 @@ def run_answer_evaluation() -> None:
     if is_tracing_enabled():
         print(TRACING_NOTE.format(run_id=run_id))
 
-    llm = create_llm_or_exit(args.provider, model)
+    llm, router_llm = create_graph_llms_or_exit(main_choice, router_choice)
     checks = list(CODE_CHECKS)
     if is_judged:
         judge_llm = create_llm_or_exit(args.judge_provider, args.judge_model)
@@ -216,7 +221,7 @@ def run_answer_evaluation() -> None:
     try:
         for number, case in enumerate(cases, start=1):
             conversation = EvalConversation(
-                llm, ANSWER_EVAL_USER_ID, tracing_config, pacer.wait
+                llm, ANSWER_EVAL_USER_ID, tracing_config, pacer.wait, router_llm
             )
             result = evaluate_answer_case(case, conversation, checks_by_name)
             results.append(result)

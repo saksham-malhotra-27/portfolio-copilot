@@ -198,3 +198,14 @@ def test_holding_saved_in_one_thread_is_known_in_the_next():
     assert saved_holding not in llm.system_prompts[0]
     assert saved_holding in llm.system_prompts[-1]
     assert second_result["__interrupt__"][0].value["question"] == "Here is how TCS did."
+
+
+def test_separate_router_model_routes_and_agents_model_answers():
+    router_llm = _fake_llm([_decision(Route.RULES)])
+    agents_llm = _fake_llm([], AIMessage(content="Rule answer."))
+    app = build_graph(agents_llm, InMemorySaver(), router_llm=router_llm)
+
+    result, config = _ask(app, "what does SEBI say about expense ratios?")
+
+    assert app.get_state(config).values["route"] == Route.RULES
+    assert result["__interrupt__"][0].value["question"] == "Rule answer."
