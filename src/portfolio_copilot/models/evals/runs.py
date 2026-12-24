@@ -25,6 +25,9 @@ class TurnRecord(BaseModel):
     earlier_tool_calls: list[ToolCallRecord] = []
     answer: str
     seconds: float
+    # Tokens the router, agents and summariser used on this turn.
+    input_tokens: int = 0
+    output_tokens: int = 0
 
     @property
     def called_tool_names(self) -> set[str]:

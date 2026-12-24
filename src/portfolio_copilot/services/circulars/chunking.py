@@ -1,7 +1,9 @@
 """Clean circular text, split it into numbered sections, then into overlapping chunks."""
 
+import math
 import re
 from collections import Counter
+from collections.abc import Sequence
 
 from portfolio_copilot.models.circulars.documents import Chunk, Section
 
@@ -15,6 +17,9 @@ HEADING_MAX_WORDS = 8
 HEADING_END = ":"
 SENTENCE_ENDINGS = (".", ";")
 HEADER_SEPARATOR = " > "
+LINE_SEPARATOR = "\n"
+# A line must repeat in at least this many circulars, so a small corpus keeps shared text.
+MIN_BOILERPLATE_DOCUMENTS = 5
 
 # Matches "Page 3 of 12", plus the "Version 1.0" prefix and "Back to Index" suffix some circulars add.
 PAGE_MARKER_PATTERN = re.compile(
@@ -40,7 +45,36 @@ def clean_text(text: str) -> str:
         for line in lines
         if line and not PAGE_MARKER_PATTERN.match(line) and line not in repeated_lines
     ]
-    return "\n".join(kept_lines)
+    return LINE_SEPARATOR.join(kept_lines)
+
+
+def find_boilerplate_lines(
+    texts: Sequence[str], min_share: float, min_chars: int
+) -> frozenset[str]:
+    """Cleaned lines longer than min_chars that appear in at least min_share of the texts.
+
+    These are letterhead lines such as sign offs, signer titles and addressee lists,
+    which say nothing about the rule and pull search towards every circular at once.
+    """
+    document_counts = Counter(
+        line
+        for text in texts
+        for line in set(clean_text(text).split(LINE_SEPARATOR))
+        if len(line) > min_chars
+    )
+    min_documents = max(MIN_BOILERPLATE_DOCUMENTS, math.ceil(len(texts) * min_share))
+    return frozenset(
+        line for line, count in document_counts.items() if count >= min_documents
+    )
+
+
+def drop_lines(text: str, lines_to_drop: frozenset[str]) -> str:
+    """The text without any line in lines_to_drop."""
+    if not lines_to_drop:
+        return text
+    return LINE_SEPARATOR.join(
+        line for line in text.split(LINE_SEPARATOR) if line not in lines_to_drop
+    )
 
 
 def _find_repeated_lines(lines: list[str], page_count: int) -> set[str]:

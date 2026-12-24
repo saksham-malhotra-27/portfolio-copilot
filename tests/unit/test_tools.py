@@ -173,15 +173,15 @@ def _make_search_result(circular_number: str, section_path: str | None) -> Searc
 
 @pytest.fixture
 def fake_circular_search(monkeypatch):
-    """Records each vector_search call and returns the given results."""
+    """Records each search_circulars call and returns the given results."""
     calls = []
 
     def install(search_results: list[SearchResult]) -> list[dict]:
-        def fake_vector_search(question, k, current_only):
+        def fake_search(question, k, current_only):
             calls.append({"question": question, "k": k, "current_only": current_only})
             return search_results
 
-        monkeypatch.setattr(rules, "vector_search", fake_vector_search)
+        monkeypatch.setattr(rules, "search_circulars", fake_search)
         monkeypatch.setattr(
             rules,
             "get_settings",

@@ -7,6 +7,7 @@ from datetime import date
 
 from portfolio_copilot.clients.circulars.sources import DocumentSource
 from portfolio_copilot.clients.llm.embeddings import Embedder
+from portfolio_copilot.config import ChunkingSettings
 from portfolio_copilot.models.circulars.documents import (
     DocumentRecord,
     EmbeddedChunk,
@@ -17,6 +18,8 @@ from portfolio_copilot.models.circulars.documents import (
 from portfolio_copilot.repositories.circulars.store import ChunkStore
 from portfolio_copilot.services.circulars.chunking import (
     clean_text,
+    drop_lines,
+    find_boilerplate_lines,
     split_into_sections,
     split_section_into_chunks,
 )
@@ -25,6 +28,11 @@ IN_FORCE_STATUS = "in_force"
 MASTER_CIRCULAR_TYPE = "MASTER_CIRCULAR"
 MUTUAL_FUND_MASTER_KEYWORD = "master circular for mutual funds"
 TEXT_ENCODING = "utf-8"
+# Bump when the cleaning rules change, so every circular is chunked again.
+CLEANING_VERSION = "2"
+CLEANING_KEY_TEMPLATE = "{version}|{min_share}|{min_chars}"
+HASH_PARTS_SEPARATOR = "\n"
+NO_CLEANING_KEY = ""
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +43,22 @@ def make_title(circular: RawCircular) -> str:
     return title or circular.circular_number
 
 
-def compute_content_hash(text: str) -> str:
-    """SHA-256 of the text, so an unchanged circular can be skipped on the next run."""
-    return hashlib.sha256(text.encode(TEXT_ENCODING)).hexdigest()
+def build_cleaning_key(chunking: ChunkingSettings) -> str:
+    """The cleaning rules and settings in one string, part of every content hash."""
+    return CLEANING_KEY_TEMPLATE.format(
+        version=CLEANING_VERSION,
+        min_share=chunking.boilerplate_min_share,
+        min_chars=chunking.boilerplate_min_chars,
+    )
+
+
+def compute_content_hash(text: str, cleaning_key: str = NO_CLEANING_KEY) -> str:
+    """SHA-256 of the cleaning rules and the text, so an unchanged circular can be skipped.
+
+    Changing the cleaning rules changes every hash, so all circulars are chunked again.
+    """
+    hashed = text if not cleaning_key else cleaning_key + HASH_PARTS_SEPARATOR + text
+    return hashlib.sha256(hashed.encode(TEXT_ENCODING)).hexdigest()
 
 
 def is_mutual_fund_master_circular(circular: RawCircular) -> bool:
@@ -74,7 +95,9 @@ def compute_is_current(
 
 
 def build_document_record(
-    circular: RawCircular, newest_master_circular_number: str | None
+    circular: RawCircular,
+    newest_master_circular_number: str | None,
+    cleaning_key: str = NO_CLEANING_KEY,
 ) -> DocumentRecord:
     """Source fields plus the title, is_current flag and content hash we compute."""
     return DocumentRecord(
@@ -90,15 +113,18 @@ def build_document_record(
         validity_status=circular.validity_status,
         superseded_by=circular.superseded_by_ids,
         is_current=compute_is_current(circular, newest_master_circular_number),
-        content_hash=compute_content_hash(circular.text),
+        content_hash=compute_content_hash(circular.text, cleaning_key),
     )
 
 
 def prepare_sections(
-    text: str, title: str, embedder: Embedder
+    text: str,
+    title: str,
+    embedder: Embedder,
+    boilerplate_lines: frozenset[str] = frozenset(),
 ) -> list[PreparedSection]:
     """Clean, split and chunk the text, then embed every chunk before any database work."""
-    sections = split_into_sections(clean_text(text))
+    sections = split_into_sections(drop_lines(clean_text(text), boilerplate_lines))
     chunks_per_section = [
         split_section_into_chunks(section, title) for section in sections
     ]
@@ -122,21 +148,35 @@ def ingest_circulars(
     store: ChunkStore,
     embedder: Embedder,
     limit: int | None = None,
+    chunking: ChunkingSettings | None = None,
 ) -> IngestSummary:
     """Ingest circulars from the source into the store, skipping unchanged ones."""
+    chunking = chunking or ChunkingSettings()
     circulars = list(source.iter_circulars())
     # Found across every circular, so --limit cannot make an old master look newest.
     newest_master_circular_number = find_newest_master_circular_number(circulars)
+    # Also found across every circular, since boilerplate is what they share.
+    boilerplate_lines = find_boilerplate_lines(
+        [circular.text for circular in circulars],
+        chunking.boilerplate_min_share,
+        chunking.boilerplate_min_chars,
+    )
+    logger.info("Dropping %d boilerplate lines", len(boilerplate_lines))
+    cleaning_key = build_cleaning_key(chunking)
     summary = IngestSummary()
 
     for circular in circulars[:limit]:
-        document = build_document_record(circular, newest_master_circular_number)
+        document = build_document_record(
+            circular, newest_master_circular_number, cleaning_key
+        )
         stored_hash = store.get_content_hash(document.circular_number)
         if stored_hash == document.content_hash:
             summary.skipped += 1
             continue
         try:
-            sections = prepare_sections(circular.text, document.title, embedder)
+            sections = prepare_sections(
+                circular.text, document.title, embedder, boilerplate_lines
+            )
             store.save_document(document, sections, embedder.model_name)
         except Exception:
             logger.exception("Failed to ingest %s", document.circular_number)

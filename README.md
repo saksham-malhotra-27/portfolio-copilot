@@ -31,9 +31,12 @@ Research only, not financial advice.
 
 ### The Agent
 - **Supervisor routing**: each question goes to the analysis agent, the rules agent, both, or a polite out of scope reply. Routing uses structured output, with a general agent as the fallback.
-- **Fund and stock rankings**: ranks the Direct Growth funds of a SEBI category (from AMFI's daily NAV file), the stocks of any NSE index (members fetched live from niftyindices.com) or a given list of tickers. The agent picks the metric: CAGR, absolute return, volatility, max drawdown, return per unit of risk, rolling return consistency, or for stocks P/E, forward P/E, price to book, dividend yield, ROE, debt to equity and market cap. Only the data the metric needs is fetched, stock fundamentals are cached in Postgres for a day, and skipped candidates are listed with the reason.
+- **Fund and stock rankings**: ranks the Direct Growth funds of a SEBI category (from AMFI's daily NAV file), the stocks of any NSE index (members fetched live from niftyindices.com) or a given list of tickers. The agent picks the metric: CAGR, absolute return, volatility, max drawdown, return per unit of risk, rolling return consistency, or for stocks P/E, forward P/E, price to book, dividend yield, ROE, debt to equity and market cap. Only the data the metric needs is fetched, stock fundamentals are cached in Postgres for a day, the AMFI scheme list and index members are refetched daily, and skipped candidates are listed with the reason.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
+- **Long threads stay short**: once a thread passes about 8,000 tokens, older messages are folded into a running summary by the router's model, keeping the newest 6 word for word (`--summary-trigger-tokens`, `--summary-keep-messages`).
+- **Token totals**: after each turn the CLI prints that turn's and the thread's input and output tokens; the answer and memory evals print them per case and per run.
+- **Timeouts**: every LLM call fails after 60 seconds and retries twice (`LLM__TIMEOUT_SECONDS`, `LLM__MAX_RETRIES`).
 - **Long-term memory**: your name, holdings, risk appetite, horizon and answer preferences are saved in a Postgres LangGraph store and known in every new thread. The agent says what it saved; see or clear it with `--show-memory` and `--forget-memory`.
 - **Choice of LLM**: Gemini, Claude, OpenAI, Grok or any tool-calling model on OpenRouter (beta). `--pick-model` lists only providers with a key set, then that provider's live models, with prices for OpenRouter. The supervisor can route with a separate, cheaper model (`--router-provider`, `--router-model`, or the second question in `--pick-model`); by default it uses the agents' model.
 - **Price cache**: served from Postgres, refreshed when stale, with a fallback when an API fails.
@@ -41,6 +44,8 @@ Research only, not financial advice.
 ### SEBI Circular Search
 - **Regulatory answers with citations**: the agent searches the circulars and cites the circular number and clause.
 - **Clause-aware chunking**: circulars are split by numbered clauses, and each chunk carries its heading trail.
+- **Boilerplate cleanup**: letterhead lines that appear in at least 15% of circulars and are longer than 15 characters (sign offs, signer titles, addressee lists) are dropped before chunking (`CHUNKING__BOILERPLATE_MIN_SHARE`, `CHUNKING__BOILERPLATE_MIN_CHARS`).
+- **Vector or hybrid search**: `RAG_SEARCH__MODE=hybrid` merges vector search with Postgres full text search by Reciprocal Rank Fusion. Vector stays the default, since hybrid found more circulars in the top 10 but ranked the first right one lower (see Retrieval strategy).
 - **Local embeddings**: Ollama `nomic-embed-text` on the GPU, at no API cost.
 - **Incremental ingestion**: unchanged circulars are skipped by content hash.
 - **Retrieval evaluation**: hit rate and MRR on a golden question set.
@@ -69,7 +74,7 @@ Research only, not financial advice.
 
 ```mermaid
 flowchart TD
-  Q([User question]) --> S{Supervisor}
+  Q([User question]) --> M["Summarise<br/>only long threads"] --> S{Supervisor}
   S -->|analysis or both| A["Analysis agent<br/>fund and stock tools"]
   S -->|rules| R["Rules agent<br/>SEBI circular search"]
   S -->|out of scope| O["Fixed reply<br/>no LLM call"]
@@ -99,7 +104,7 @@ flowchart LR
   B --> C[Chunk]
   C --> D[Embed with Ollama]
   D --> E[(pgvector)]
-  E --> F[Vector search and eval]
+  E --> F[Vector or hybrid search and eval]
 ```
 
 ## Project Structure
@@ -111,7 +116,7 @@ src/portfolio_copilot/
 │   ├── circulars/      # circulars, sections, chunks, search results
 │   ├── memory/         # user profile
 │   ├── llm/            # model options for the picker
-│   ├── agents/         # routing decisions
+│   ├── agents/         # routing decisions, token totals
 │   └── evals/          # eval cases, turn records, results and summaries
 ├── clients/       # outside systems, by context
 │   ├── market/         # mfapi.in, Yahoo, AMFI
@@ -127,14 +132,16 @@ src/portfolio_copilot/
 │   └── pool.py         # the data pool and the LangGraph pool
 ├── services/      # business logic, by context
 │   ├── market/         # prices, fundamentals, scheme search, returns, risk, and ranking/ (metric table, candidate sources, shared pipeline)
-│   ├── circulars/      # chunking, ingestion, retrieval
+│   ├── circulars/      # chunking and boilerplate cleanup, ingestion, vector and hybrid retrieval
 │   ├── memory/         # user profile updates
 │   └── llm/            # provider and model selection
 ├── tools/         # LangChain tools the agents call, thin wrappers over services, including memory tools
-├── agents/        # prompts, supervisor, agent subgraphs, app graph
+├── agents/        # prompts, supervisor, agent subgraphs, thread summariser, token counting, app graph
 ├── evals/         # eval scoring: shared helpers, turn runner, retrieval, routing, answer and memory evals
 ├── jobs/          # one off commands: ingest circulars, and evals/ for retrieval, routing, answer and memory evals
 ├── cli/           # terminal chat, the model picker and memory commands
+├── expiring_cache.py  # @cache_for_hours for lists refetched daily
+├── shared_resources.py  # thread-safe lazy singletons for pools and clients
 ├── config.py      # settings grouped by component
 └── constants.py   # values shared across layers
 ```
@@ -166,14 +173,14 @@ Each layer only imports from the layers listed above it, so tools call services,
 
 3. **Chat**
    ```bash
-   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --router-model NAME | --thread ID | --user ID
+   uv run portfolio-copilot   # --pick-model | --provider openai | --model NAME | --router-model NAME | --summary-trigger-tokens N | --thread ID | --user ID
    uv run portfolio-copilot --show-memory   # or --forget-memory
    ```
 
 4. **Ingest and evaluate circulars**
    ```bash
    uv run ingest-circulars --limit 5
-   uv run evaluate-retrieval
+   uv run evaluate-retrieval   # --mode vector | hybrid
    ```
 
    **Evaluate routing** (calls the LLM once per case, so it runs locally and never in CI)
@@ -214,8 +221,9 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...`, `LLM__ROU
 | Registry | `PROVIDERS` in `clients/llm/chat_models.py`, `AGENT_SPECS` in `agents/workers.py`, `ROUTE_PLANS` in `agents/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |
 | Composition | `Settings` built from one settings group per component |
-| Lazy singleton | `@cache` on `get_settings`, `get_embedder`, `get_circular_pool` |
-| Decorator | `tenacity` `@retry` on embedding API calls |
+| Lazy singleton | `@cache` on `get_settings` and `get_embedder`; thread-safe `SharedResource` on the pools and the HTTP client |
+| Decorator | `tenacity` `@retry` on embedding API calls; `@cache_for_hours` in `expiring_cache.py` on the AMFI scheme list and NSE index members |
+| Strategy (search mode) | `SEARCHERS` in `services/circulars/retrieval.py` maps `SearchMode` to `vector_search` or `hybrid_search` |
 | Read-through cache | `get_cached_prices` |
 
 ### Settings
@@ -286,7 +294,16 @@ classDiagram
 
 ### Retrieval strategy
 
-Any search style that matches `Retriever` can be evaluated, so hybrid search can be compared with vector search later.
+Any search style that matches `Retriever` can be evaluated. `RAG_SEARCH__MODE` picks the one the agent uses, and the eval takes `--mode vector|hybrid`.
+
+Hybrid search runs vector search and a keyword search (a generated `tsvector` column with a GIN index, any question word may match) and merges them by Reciprocal Rank Fusion: each chunk scores the sum of 1 / (60 + rank) over the lists it appears in.
+
+Measured on the 45 golden questions with an ingested circular (all circulars / current only):
+
+| Mode | hit@5 | hit@10 | MRR |
+|---|---|---|---|
+| vector | 0.76 / 0.38 | 0.82 / 0.38 | 0.55 / 0.32 |
+| hybrid | 0.80 / 0.36 | 0.91 / 0.38 | 0.51 / 0.32 |
 
 ```mermaid
 classDiagram
@@ -300,6 +317,7 @@ classDiagram
   }
   evaluate_questions --> Retriever
   Retriever <|.. vector_search
+  Retriever <|.. hybrid_search
 ```
 
 ### LLM registry

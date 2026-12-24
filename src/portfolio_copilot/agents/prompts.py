@@ -92,3 +92,24 @@ OUT_OF_SCOPE_REPLY = (
     "rolling returns, and with SEBI mutual fund rules. I don't give buy or sell advice. "
     "What would you like to look at?"
 )
+
+# Appended to the router's and the agents' system prompts once a thread has a summary.
+SUMMARY_NOTE = """
+
+Summary of the earlier conversation, whose messages are no longer shown in full:
+{summary}"""
+
+SUMMARIZER_PROMPT = """You keep a running summary of a conversation between a user and a
+research assistant for Indian mutual funds, stocks and SEBI rules.
+
+Update the earlier summary with the new messages. Keep what later questions may
+refer to: the funds, scheme codes, stocks and tickers discussed, the periods and
+metrics used, the key numbers quoted, the circulars and clauses cited, and any
+question left open. Drop greetings and repetition. Write plain sentences, under
+200 words, and never add facts that are not in the messages."""
+
+SUMMARIZER_INPUT = """Earlier summary:
+{summary}
+
+New messages:
+{transcript}"""

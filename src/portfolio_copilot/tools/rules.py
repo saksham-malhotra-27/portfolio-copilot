@@ -7,7 +7,7 @@ from langchain_core.tools import tool
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.constants import JSON_DUMP_MODE
 from portfolio_copilot.models.circulars.documents import CircularPassage, SearchResult
-from portfolio_copilot.services.circulars.retrieval import vector_search
+from portfolio_copilot.services.circulars.retrieval import search_circulars
 
 
 def _to_passage(search_result: SearchResult) -> CircularPassage:
@@ -42,7 +42,7 @@ def search_sebi_circulars(
     in force, and the text. Answer only from these passages and cite the circular
     number and clause. An empty list means nothing relevant was found.
     """
-    search_results = vector_search(
+    search_results = search_circulars(
         question, k=get_settings().rag_search.top_k, current_only=current_only
     )
     return [

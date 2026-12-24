@@ -4,8 +4,10 @@ from datetime import date
 
 import pytest
 
+from portfolio_copilot.config import ChunkingSettings
 from portfolio_copilot.models.circulars.documents import RawCircular
 from portfolio_copilot.services.circulars.ingestion import (
+    build_cleaning_key,
     compute_content_hash,
     compute_is_current,
     find_newest_master_circular_number,
@@ -185,7 +187,9 @@ def test_changed_text_is_reingested_as_update():
     summary = ingest_circulars(FakeSource([changed]), store, FakeEmbedder())
 
     assert (summary.inserted, summary.updated) == (0, 1)
-    assert store.documents["C1"].content_hash == compute_content_hash(changed.text)
+    assert store.documents["C1"].content_hash == compute_content_hash(
+        changed.text, build_cleaning_key(ChunkingSettings())
+    )
 
 
 def test_failure_is_counted_and_other_circulars_continue():
@@ -224,3 +228,28 @@ def test_every_chunk_gets_its_own_vector():
     for prepared in sections:
         for embedded in prepared.chunks:
             assert len(embedded.embedding) == DIMENSIONS
+
+
+def test_cleaning_rules_are_part_of_the_hash():
+    default_key = build_cleaning_key(ChunkingSettings())
+    stricter_key = build_cleaning_key(ChunkingSettings(boilerplate_min_share=0.5))
+
+    assert compute_content_hash("a", default_key) != compute_content_hash("a")
+    assert compute_content_hash("a", default_key) != compute_content_hash(
+        "a", stricter_key
+    )
+
+
+def test_changed_cleaning_rules_reingest_unchanged_circulars():
+    store = FakeStore()
+    source = FakeSource([_make_circular("C1")])
+    ingest_circulars(source, store, FakeEmbedder())
+
+    summary = ingest_circulars(
+        source,
+        store,
+        FakeEmbedder(),
+        chunking=ChunkingSettings(boilerplate_min_chars=40),
+    )
+
+    assert summary.updated == 1

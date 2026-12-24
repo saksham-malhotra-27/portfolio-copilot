@@ -5,6 +5,7 @@ import logging
 
 from portfolio_copilot.clients.circulars.sources import get_source
 from portfolio_copilot.clients.llm.embeddings import get_embedder
+from portfolio_copilot.config import get_settings
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.repositories.circulars.store import get_chunk_store
 from portfolio_copilot.services.circulars.ingestion import ingest_circulars
@@ -32,7 +33,11 @@ def run_ingestion() -> None:
     args = _parse_args()
     try:
         summary = ingest_circulars(
-            get_source(), get_chunk_store(), get_embedder(), limit=args.limit
+            get_source(),
+            get_chunk_store(),
+            get_embedder(),
+            limit=args.limit,
+            chunking=get_settings().chunking,
         )
         print(SUMMARY_NOTE.format(**summary.model_dump()))
     finally:

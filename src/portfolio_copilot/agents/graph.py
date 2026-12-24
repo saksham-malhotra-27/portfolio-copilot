@@ -1,6 +1,7 @@
 """The app graph: a supervisor routes each question to specialist agent subgraphs."""
 
 from collections.abc import Callable
+from typing import Annotated
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
@@ -12,21 +13,28 @@ from langgraph.store.base import BaseStore
 from langgraph.types import Command, interrupt
 
 from portfolio_copilot.agents.prompts import FIRST_QUESTION, OUT_OF_SCOPE_REPLY
+from portfolio_copilot.agents.summarizer import NO_SUMMARY, build_summarizer
 from portfolio_copilot.agents.supervisor import (
     FALLBACK_PLAN,
     FALLBACK_REASON,
     FALLBACK_ROUTE,
     ROUTE_PLANS,
-    build_router,
+    build_router_call,
 )
-from portfolio_copilot.agents.workers import AGENT_SPECS, build_agent_runner
+from portfolio_copilot.agents.token_usage import add_token_totals
+from portfolio_copilot.agents.workers import AGENT_SPECS, AgentRun, build_agent_runner
+from portfolio_copilot.config import ConversationSettings, get_settings
 from portfolio_copilot.constants import (
     HUMAN_NODE,
     MESSAGES_KEY,
     OUT_OF_SCOPE_NODE,
     QUESTION_KEY,
+    SUMMARIZE_NODE,
+    SUMMARY_KEY,
     SUPERVISOR_NODE,
+    TOKEN_USAGE_KEY,
 )
+from portfolio_copilot.models.agents.token_usage import TokenTotals
 
 ROUTE_KEY = "route"
 ROUTE_REASON_KEY = "route_reason"
@@ -37,8 +45,12 @@ ALL_PLANS = [*ROUTE_PLANS.values(), FALLBACK_PLAN]
 
 
 class CopilotState(MessagesState):
-    """Shared state: the conversation plus this turn's routing."""
+    """Shared state: the conversation, its running summary, this turn's routing and tokens."""
 
+    # Older messages folded into prose once the thread grew long.
+    summary: str
+    # Tokens every LLM call in the thread used, summed by the reducer.
+    token_usage: Annotated[TokenTotals, add_token_totals]
     route: str
     # The supervisor's one line reason, kept for debugging and routing evals.
     route_reason: str
@@ -52,6 +64,14 @@ def get_pending_question(app: CompiledStateGraph, config: RunnableConfig) -> str
         for interrupt_item in task.interrupts:
             return interrupt_item.value[QUESTION_KEY]
     return None
+
+
+def get_thread_token_usage(
+    app: CompiledStateGraph, config: RunnableConfig
+) -> TokenTotals:
+    """Tokens the thread has used so far, zero for a new thread."""
+    usage = app.get_state(config).values.get(TOKEN_USAGE_KEY)
+    return add_token_totals(usage, None)
 
 
 def build_next_nodes(plans: list[list[str]]) -> dict[str, tuple[str, ...]]:
@@ -72,13 +92,16 @@ def _go_to_next(pending_agents: list[str], update: dict) -> Command:
 
 
 def _build_worker_node(
-    run_agent: Callable[[list[AnyMessage]], AIMessage],
+    run_agent: Callable[[list[AnyMessage], str], AgentRun],
 ) -> Callable[[CopilotState], Command]:
     """A node that runs one agent and writes only its final answer to the shared messages."""
 
     def _run_worker(state: CopilotState) -> Command:
-        answer = run_agent(state[MESSAGES_KEY])
-        return _go_to_next(state.get(PENDING_AGENTS_KEY, []), {MESSAGES_KEY: [answer]})
+        run = run_agent(state[MESSAGES_KEY], state.get(SUMMARY_KEY) or NO_SUMMARY)
+        return _go_to_next(
+            state.get(PENDING_AGENTS_KEY, []),
+            {MESSAGES_KEY: [run.answer], TOKEN_USAGE_KEY: run.token_usage},
+        )
 
     return _run_worker
 
@@ -88,13 +111,19 @@ def build_graph(
     checkpointer: BaseCheckpointSaver,
     store: BaseStore | None = None,
     router_llm: BaseChatModel | None = None,
+    conversation: ConversationSettings | None = None,
 ) -> CompiledStateGraph:
     """Compile the app graph for this model, saving every step with the checkpointer.
 
     With a store, the agents remember user facts across threads. Without a router_llm,
-    the supervisor routes with the agents' model.
+    the supervisor routes and summarises with the agents' model. Conversation settings
+    default to the configured ones.
     """
-    decide_route = build_router(router_llm or llm)
+    helper_llm = router_llm or llm
+    call_router = build_router_call(helper_llm)
+    summarize = build_summarizer(
+        helper_llm, conversation or get_settings().conversation
+    )
 
     def _ask_human(state: CopilotState) -> dict:
         """Pause and wait for the user, showing the AI's last reply as the prompt."""
@@ -105,15 +134,27 @@ def build_graph(
 
     def _supervise(state: CopilotState) -> Command:
         """Pick the route for the user's question and start its first agent."""
-        decision = decide_route(state[MESSAGES_KEY])
+        router_call = call_router(
+            state[MESSAGES_KEY], state.get(SUMMARY_KEY) or NO_SUMMARY
+        )
+        decision = router_call.decision
+        token_update = {TOKEN_USAGE_KEY: router_call.token_usage}
         if decision is None:
             return _go_to_next(
                 FALLBACK_PLAN,
-                {ROUTE_KEY: FALLBACK_ROUTE, ROUTE_REASON_KEY: FALLBACK_REASON},
+                {
+                    ROUTE_KEY: FALLBACK_ROUTE,
+                    ROUTE_REASON_KEY: FALLBACK_REASON,
+                    **token_update,
+                },
             )
         return _go_to_next(
             ROUTE_PLANS[decision.route],
-            {ROUTE_KEY: decision.route.value, ROUTE_REASON_KEY: decision.reason},
+            {
+                ROUTE_KEY: decision.route.value,
+                ROUTE_REASON_KEY: decision.reason,
+                **token_update,
+            },
         )
 
     def _decline(state: CopilotState) -> Command:
@@ -128,6 +169,7 @@ def build_graph(
 
     graph = StateGraph(CopilotState)
     graph.add_node(HUMAN_NODE, _ask_human)
+    graph.add_node(SUMMARIZE_NODE, summarize)
     graph.add_node(SUPERVISOR_NODE, _supervise, destinations=first_nodes)
     graph.add_node(
         OUT_OF_SCOPE_NODE, _decline, destinations=next_nodes[OUT_OF_SCOPE_NODE]
@@ -139,6 +181,7 @@ def build_graph(
             destinations=next_nodes[agent_node],
         )
     graph.add_edge(START, HUMAN_NODE)
-    graph.add_edge(HUMAN_NODE, SUPERVISOR_NODE)
+    graph.add_edge(HUMAN_NODE, SUMMARIZE_NODE)
+    graph.add_edge(SUMMARIZE_NODE, SUPERVISOR_NODE)
 
     return graph.compile(checkpointer=checkpointer, store=store)

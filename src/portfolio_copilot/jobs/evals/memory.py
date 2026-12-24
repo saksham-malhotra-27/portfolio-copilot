@@ -3,6 +3,7 @@
 import argparse
 import logging
 
+from portfolio_copilot.agents.token_usage import add_token_totals, build_token_totals
 from portfolio_copilot.clients.tracing import is_tracing_enabled
 from portfolio_copilot.config import get_settings
 from portfolio_copilot.evals.common import Pacer, select_cases
@@ -23,6 +24,8 @@ from portfolio_copilot.jobs.evals.common import (
     build_run_id,
     build_tracing_config,
     create_graph_llms_or_exit,
+    format_case_tokens,
+    format_run_tokens,
     load_case_file,
     print_router_note,
     resolve_graph_choices,
@@ -44,7 +47,7 @@ TITLE = (
     "{interval}s between turns"
 )
 COST_NOTE = "About {calls} LLM calls."
-CASE_PROGRESS = "  [{number}/{count}] {case_id}: {outcome}"
+CASE_PROGRESS = "  [{number}/{count}] {case_id}: {outcome}{tokens}"
 PASSED_OUTCOME = "passed"
 FAILED_OUTCOME = "failed"
 ERROR_OUTCOME = "run error"
@@ -153,6 +156,7 @@ def run_memory_evaluation() -> None:
     init_market_tables()
     pacer = Pacer(args.interval)
     results = []
+    run_tokens = build_token_totals()
     try:
         for number, case in enumerate(cases, start=1):
             conversation = EvalConversation(
@@ -170,13 +174,16 @@ def run_memory_evaluation() -> None:
                     count=len(cases),
                     case_id=case.case_id,
                     outcome=_describe_outcome(result),
+                    tokens=format_case_tokens(conversation.token_usage),
                 )
             )
+            run_tokens = add_token_totals(run_tokens, conversation.token_usage)
     finally:
         close_resources()
 
     print()
     print(format_summary(summarize_memory(results)))
+    print(format_run_tokens(run_tokens, len(results)))
     failures_text = format_failures(find_memory_failures(results))
     if failures_text:
         print()

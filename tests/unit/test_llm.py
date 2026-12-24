@@ -87,3 +87,12 @@ def test_new_providers_pass_their_key(
 def test_only_openrouter_is_beta():
     beta_providers = [provider for provider, spec in PROVIDERS.items() if spec.is_beta]
     assert beta_providers == [LLMProvider.OPENROUTER]
+
+
+def test_create_llm_passes_the_timeout_and_retries(captured_init, use_settings):
+    use_settings(google_api_key="google-test-key")
+
+    create_llm(LLMProvider.GOOGLE)
+
+    assert captured_init["timeout"] == 60.0
+    assert captured_init["max_retries"] == 2

@@ -15,7 +15,19 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 
-from portfolio_copilot.agents.graph import ROUTE_KEY, build_graph, get_pending_question
+from portfolio_copilot.agents.graph import (
+    ROUTE_KEY,
+    build_graph,
+    get_pending_question,
+    get_thread_token_usage,
+)
+from portfolio_copilot.agents.token_usage import (
+    INPUT_TOKENS_FIELD,
+    OUTPUT_TOKENS_FIELD,
+    add_token_totals,
+    build_token_totals,
+    subtract_token_totals,
+)
 from portfolio_copilot.constants import (
     CALLBACKS_KEY,
     CONFIGURABLE_KEY,
@@ -25,6 +37,7 @@ from portfolio_copilot.constants import (
     THREAD_ID_KEY,
     USER_ID_KEY,
 )
+from portfolio_copilot.models.agents.token_usage import TokenTotals
 from portfolio_copilot.models.evals.runs import ToolCallRecord, TurnRecord
 from portfolio_copilot.models.memory.profile import UserProfile
 from portfolio_copilot.services.memory.profile import load_profile
@@ -106,6 +119,8 @@ class EvalConversation:
         self.base_config = base_config
         self.wait_for_turn = wait_for_turn
         self.recorder = ToolCallRecorder()
+        # Tokens across every thread of the conversation, for the per case report.
+        self.token_usage: TokenTotals = build_token_totals()
         self._thread_ids: dict[str, str] = {}
 
     def _build_config(self, thread_id: str) -> RunnableConfig:
@@ -131,14 +146,22 @@ class EvalConversation:
         config = self._get_thread_config(thread_name)
         self.wait_for_turn()
         self.recorder.reset()
+        tokens_before = get_thread_token_usage(self.app, config)
         started_at = time.monotonic()
         self.app.invoke(Command(resume=text), config)
+        seconds = time.monotonic() - started_at
+        turn_tokens = subtract_token_totals(
+            get_thread_token_usage(self.app, config), tokens_before
+        )
+        self.token_usage = add_token_totals(self.token_usage, turn_tokens)
         return TurnRecord(
             question=text,
             route=self.app.get_state(config).values.get(ROUTE_KEY),
             tool_calls=self.recorder.tool_calls,
             answer=get_pending_question(self.app, config) or NO_ANSWER,
-            seconds=time.monotonic() - started_at,
+            seconds=seconds,
+            input_tokens=turn_tokens[INPUT_TOKENS_FIELD],
+            output_tokens=turn_tokens[OUTPUT_TOKENS_FIELD],
         )
 
     def load_profile(self) -> UserProfile:

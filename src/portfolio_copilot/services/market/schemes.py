@@ -1,7 +1,6 @@
 """Finding mutual fund schemes: by name, or every active scheme in a SEBI category."""
 
 from datetime import timedelta
-from functools import cache
 
 from portfolio_copilot.clients.market import mfapi
 from portfolio_copilot.clients.market.amfi import (
@@ -9,6 +8,7 @@ from portfolio_copilot.clients.market.amfi import (
     normalize_category_name,
 )
 from portfolio_copilot.config import get_settings
+from portfolio_copilot.expiring_cache import cache_for_hours
 from portfolio_copilot.models.market.funds import AmfiScheme, SchemeSearchResult
 
 
@@ -28,9 +28,9 @@ def keep_active_schemes(
     return [scheme for scheme in schemes if scheme.nav_date >= cutoff]
 
 
-@cache
+@cache_for_hours(lambda: get_settings().ranking.list_refresh_hours)
 def get_active_schemes() -> list[AmfiScheme]:
-    """Active Direct Growth schemes, downloaded once per process."""
+    """Active Direct Growth schemes, downloaded again once the cached list is a day old."""
     return keep_active_schemes(
         fetch_amfi_schemes(), get_settings().fund_ranking.max_nav_age_days
     )

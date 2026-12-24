@@ -60,6 +60,32 @@ NEAREST_CHUNKS_SQL = """
     ORDER BY chunks.embedding <=> %(question_vector)s
     LIMIT %(limit)s
 """
+# Any word of the question may match: plainto_tsquery joins words with AND, so swap in OR.
+# ts_rank_cd favours chunks where the matched words sit close together.
+KEYWORD_CHUNKS_SQL = """
+    WITH question AS (
+        SELECT replace(
+            plainto_tsquery('english', %(question)s)::text, ' & ', ' | '
+        )::tsquery AS query
+    )
+    SELECT
+        documents.circular_number,
+        documents.title,
+        documents.issue_date,
+        documents.is_current,
+        sections.section_path,
+        sections.heading,
+        chunks.content AS chunk_content,
+        ts_rank_cd(chunks.search_vector, question.query) AS score
+    FROM chunks
+    JOIN sections ON sections.id = chunks.section_id
+    JOIN documents ON documents.id = sections.document_id
+    CROSS JOIN question
+    WHERE chunks.search_vector @@ question.query
+      AND (NOT %(is_current_only)s OR documents.is_current)
+    ORDER BY score DESC
+    LIMIT %(limit)s
+"""
 INGESTED_CIRCULARS_SQL = "SELECT circular_number FROM documents"
 INSERT_CHUNK_SQL = """
     INSERT INTO chunks (
@@ -203,6 +229,20 @@ def find_nearest_chunks(
                 "is_current_only": current_only,
                 "limit": k,
             },
+        ).fetchall()
+
+
+def find_keyword_chunks(
+    question: str, k: int, current_only: bool
+) -> list[SearchResult]:
+    """The k chunks sharing the most question words, by Postgres full text search."""
+    with (
+        get_circular_pool().connection() as conn,
+        conn.cursor(row_factory=class_row(SearchResult)) as cursor,
+    ):
+        return cursor.execute(
+            KEYWORD_CHUNKS_SQL,
+            {"question": question, "is_current_only": current_only, "limit": k},
         ).fetchall()
 
 

@@ -101,8 +101,12 @@ def resolve_model_name(provider: LLMProvider, model: str | None) -> str:
 def create_llm(provider: LLMProvider, model: str | None = None) -> BaseChatModel:
     """Chat model for a provider, using its default model when none is given."""
     api_key = require_api_key(provider)
+    llm_settings = get_settings().llm
+    # Every supported provider's chat class accepts timeout and max_retries.
     return init_chat_model(
         resolve_model_name(provider, model),
         model_provider=provider.value,
         api_key=api_key.get_secret_value(),
+        timeout=llm_settings.timeout_seconds,
+        max_retries=llm_settings.max_retries,
     )

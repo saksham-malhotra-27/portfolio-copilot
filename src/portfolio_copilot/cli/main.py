@@ -13,7 +13,9 @@ from portfolio_copilot.agents.graph import (
     ROUTE_REASON_KEY,
     build_graph,
     get_pending_question,
+    get_thread_token_usage,
 )
+from portfolio_copilot.agents.token_usage import subtract_token_totals
 from portfolio_copilot.cli.memory_commands import forget_memory, show_memory
 from portfolio_copilot.cli.model_picker import pick_model, pick_router_model
 from portfolio_copilot.clients.llm.chat_models import MissingApiKeyError
@@ -22,7 +24,7 @@ from portfolio_copilot.clients.tracing import (
     build_tracing_callbacks,
     is_tracing_enabled,
 )
-from portfolio_copilot.config import LLMProvider, get_settings
+from portfolio_copilot.config import ConversationSettings, LLMProvider, get_settings
 from portfolio_copilot.constants import (
     AGENT_NODE,
     CALLBACKS_KEY,
@@ -31,11 +33,13 @@ from portfolio_copilot.constants import (
     METADATA_KEY,
     RECURSION_LIMIT,
     RECURSION_LIMIT_KEY,
+    SUMMARIZE_NODE,
     SUPERVISOR_NODE,
     THREAD_ID_KEY,
     USER_ID_KEY,
 )
 from portfolio_copilot.lifecycle import close_resources
+from portfolio_copilot.models.agents.token_usage import TokenTotals
 from portfolio_copilot.models.llm.model_options import ModelChoice
 from portfolio_copilot.repositories.conversations.checkpoints import get_checkpointer
 from portfolio_copilot.repositories.market.tables import init_market_tables
@@ -68,6 +72,11 @@ ROUTER_NOTE = "Router: {provider} {model}"
 THREAD_NOTE = "Thread: {thread_id}\n"
 TRACING_NOTE = "Tracing: {base_url}"
 SAVED_NOTE = "\nConversation saved. Continue with --thread {thread_id}"
+SUMMARY_NOTE = "  [summarised {count} earlier messages to keep the thread short]"
+TOKEN_NOTE = (
+    "  [tokens: this turn {turn[input_tokens]:,} in / {turn[output_tokens]:,} out, "
+    "thread {thread[input_tokens]:,} in / {thread[output_tokens]:,} out]"
+)
 
 
 def _parse_args() -> argparse.Namespace:
@@ -100,6 +109,18 @@ def _parse_args() -> argparse.Namespace:
         "--pick-model",
         action="store_true",
         help="Choose the agents' and the router's models from the providers' live lists",
+    )
+    parser.add_argument(
+        "--summary-trigger-tokens",
+        type=int,
+        default=settings.conversation.summary_trigger_tokens,
+        help="Summarise older messages once the thread passes this many tokens",
+    )
+    parser.add_argument(
+        "--summary-keep-messages",
+        type=int,
+        default=settings.conversation.summary_keep_messages,
+        help="Newest messages kept word for word when summarising",
     )
     parser.add_argument(
         "--thread",
@@ -163,6 +184,10 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
             last_ai_text += message.text
 
         elif part[PART_TYPE_KEY] == UPDATES_STREAM:
+            summarize_update = part[PART_DATA_KEY].get(SUMMARIZE_NODE)
+            if summarize_update:
+                print(SUMMARY_NOTE.format(count=len(summarize_update[MESSAGES_KEY])))
+                continue
             supervisor_update = part[PART_DATA_KEY].get(SUPERVISOR_NODE)
             if supervisor_update:
                 print(
@@ -186,6 +211,21 @@ def _stream_turn(app: CompiledStateGraph, graph_input, config: RunnableConfig) -
     if current_message_id is not None:
         print()
     return last_ai_text
+
+
+def _print_token_usage(before: TokenTotals, after: TokenTotals) -> None:
+    """This turn's tokens and the thread's running total."""
+    print(TOKEN_NOTE.format(turn=subtract_token_totals(after, before), thread=after))
+
+
+def _stream_turn_with_usage(
+    app: CompiledStateGraph, graph_input, config: RunnableConfig
+) -> str:
+    """Stream one turn, then print the tokens it used."""
+    tokens_before = get_thread_token_usage(app, config)
+    streamed_text = _stream_turn(app, graph_input, config)
+    _print_token_usage(tokens_before, get_thread_token_usage(app, config))
+    return streamed_text
 
 
 def _print_models(main_choice: ModelChoice, router_choice: ModelChoice) -> None:
@@ -238,7 +278,11 @@ def main() -> None:
 
     init_market_tables()
     checkpointer = get_checkpointer()
-    app = build_graph(llm, checkpointer, get_memory_store(), router_llm)
+    conversation = ConversationSettings(
+        summary_trigger_tokens=args.summary_trigger_tokens,
+        summary_keep_messages=args.summary_keep_messages,
+    )
+    app = build_graph(llm, checkpointer, get_memory_store(), router_llm, conversation)
 
     thread_id = args.thread or str(uuid.uuid4())
     config = _build_config(thread_id, args.user)
@@ -252,7 +296,7 @@ def main() -> None:
         if get_pending_question(app, config) is None:
             # Not waiting for the user, so start a new thread or finish an interrupted turn.
             graph_input = None if app.get_state(config).next else {MESSAGES_KEY: []}
-            streamed_text = _stream_turn(app, graph_input, config)
+            streamed_text = _stream_turn_with_usage(app, graph_input, config)
 
         while (question := get_pending_question(app, config)) is not None:
             if question.strip() != streamed_text.strip():
@@ -267,7 +311,9 @@ def main() -> None:
                 continue
 
             print()
-            streamed_text = _stream_turn(app, Command(resume=user_input), config)
+            streamed_text = _stream_turn_with_usage(
+                app, Command(resume=user_input), config
+            )
 
     except KeyboardInterrupt:
         print()

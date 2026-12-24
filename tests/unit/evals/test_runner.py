@@ -14,6 +14,7 @@ from portfolio_copilot.evals.answer_checks import CODE_CHECKS
 from portfolio_copilot.evals.runner import EvalConversation
 from portfolio_copilot.jobs.evals import answers as answers_job
 from portfolio_copilot.jobs.evals import memory as memory_job
+from portfolio_copilot.jobs.evals.common import format_case_tokens
 from portfolio_copilot.models.agents.routing import Route, RouteDecision
 from portfolio_copilot.models.evals.answers import (
     AnswerCase,
@@ -252,3 +253,18 @@ def test_follow_up_may_quote_numbers_from_setup_turns(monkeypatch):
     }
     assert result.turn.tool_calls == []
     assert len(result.turn.earlier_tool_calls) == 1
+
+
+def test_turns_and_conversations_record_tokens():
+    usage = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+    conversation = _conversation(
+        AIMessage(content="First.", usage_metadata=usage),
+        AIMessage(content="Second.", usage_metadata=usage),
+    )
+
+    first = conversation.say("main", "q1")
+    conversation.say("other", "q2")
+
+    assert (first.input_tokens, first.output_tokens) == (100, 20)
+    assert conversation.token_usage == {"input_tokens": 200, "output_tokens": 40}
+    assert "(200 in / 40 out tokens)" in format_case_tokens(conversation.token_usage)

@@ -22,14 +22,18 @@ from portfolio_copilot.agents.prompts import (
     PROFILE_PROMPT,
     REGULATION_RULES,
 )
+from portfolio_copilot.agents.summarizer import NO_SUMMARY, format_summary_note
+from portfolio_copilot.agents.token_usage import count_message_tokens
 from portfolio_copilot.constants import (
     AGENT_NODE,
     ANALYSIS_AGENT_NODE,
     GENERAL_AGENT_NODE,
     MESSAGES_KEY,
     RULES_AGENT_NODE,
+    SUMMARY_KEY,
     TOOLS_NODE,
 )
+from portfolio_copilot.models.agents.token_usage import TokenTotals
 from portfolio_copilot.services.memory.profile import (
     format_profile,
     get_user_id,
@@ -43,6 +47,20 @@ from portfolio_copilot.tools.toolsets import (
 )
 
 NO_PROFILE_PROMPT = ""
+
+
+class AgentState(MessagesState):
+    """An agent's private tool loop, plus the thread summary for its system prompt."""
+
+    summary: str
+
+
+@dataclass(frozen=True)
+class AgentRun:
+    """One agent run: its final answer and the tokens all its LLM calls used."""
+
+    answer: AIMessage
+    token_usage: TokenTotals
 
 
 @dataclass(frozen=True)
@@ -103,21 +121,23 @@ def build_agent_subgraph(llm: BaseChatModel, spec: AgentSpec) -> CompiledStateGr
     llm_with_tools = llm.bind_tools(spec.tools)
 
     def _call_agent(
-        state: MessagesState, config: RunnableConfig, runtime: Runtime
+        state: AgentState, config: RunnableConfig, runtime: Runtime
     ) -> dict:
         """Ask the LLM what to do next: answer, or call tools."""
         system_prompt = spec.prompt.format(today=date.today().isoformat())
         system_message = SystemMessage(
-            system_prompt + build_profile_prompt(runtime.store, config)
+            system_prompt
+            + build_profile_prompt(runtime.store, config)
+            + format_summary_note(state.get(SUMMARY_KEY) or NO_SUMMARY)
         )
         response = llm_with_tools.invoke([system_message, *state[MESSAGES_KEY]])
         return {MESSAGES_KEY: [response]}
 
-    def _route_after_agent(state: MessagesState) -> str:
+    def _route_after_agent(state: AgentState) -> str:
         """Run tools if the LLM asked for any, otherwise finish."""
         return TOOLS_NODE if state[MESSAGES_KEY][-1].tool_calls else END
 
-    graph = StateGraph(MessagesState)
+    graph = StateGraph(AgentState)
     graph.add_node(AGENT_NODE, _call_agent)
     graph.add_node(TOOLS_NODE, ToolNode(spec.tools, handle_tool_errors=True))
     graph.add_edge(START, AGENT_NODE)
@@ -128,12 +148,17 @@ def build_agent_subgraph(llm: BaseChatModel, spec: AgentSpec) -> CompiledStateGr
 
 def build_agent_runner(
     llm: BaseChatModel, spec: AgentSpec
-) -> Callable[[list[AnyMessage]], AIMessage]:
-    """Run an agent on the shared messages and return only its final answer."""
+) -> Callable[[list[AnyMessage], str], AgentRun]:
+    """Run an agent on the shared messages and the thread summary, keeping its final answer."""
     subgraph = build_agent_subgraph(llm, spec)
 
-    def _run_agent(messages: list[AnyMessage]) -> AIMessage:
-        result = subgraph.invoke({MESSAGES_KEY: build_agent_input(messages)})
-        return result[MESSAGES_KEY][-1]
+    def _run_agent(messages: list[AnyMessage], summary: str) -> AgentRun:
+        agent_input = build_agent_input(messages)
+        result = subgraph.invoke({MESSAGES_KEY: agent_input, SUMMARY_KEY: summary})
+        loop_messages = result[MESSAGES_KEY][len(agent_input) :]
+        return AgentRun(
+            answer=result[MESSAGES_KEY][-1],
+            token_usage=count_message_tokens(loop_messages),
+        )
 
     return _run_agent

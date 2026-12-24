@@ -1,6 +1,5 @@
 """Where ranking candidates come from: a fund category, an NSE index, or given tickers."""
 
-from functools import cache
 from typing import Protocol
 
 from pydantic import BaseModel
@@ -10,6 +9,8 @@ from portfolio_copilot.clients.market.nse_indices import (
     IndexMember,
     fetch_index_members,
 )
+from portfolio_copilot.config import get_settings
+from portfolio_copilot.expiring_cache import cache_for_hours
 from portfolio_copilot.models.market.fundamentals import Fundamentals
 from portfolio_copilot.models.market.prices import PricePoint
 from portfolio_copilot.models.market.ranking import Candidate, MetricData
@@ -98,9 +99,9 @@ class _StockSource:
         return get_stock_fundamentals(candidate.symbol)
 
 
-@cache
+@cache_for_hours(lambda: get_settings().ranking.list_refresh_hours)
 def _get_index_members(index_name: str) -> tuple[IndexMember, ...]:
-    """An index's members, downloaded once per process for each index."""
+    """An index's members, downloaded again once the cached list is a day old."""
     return tuple(fetch_index_members(index_name))
 
 

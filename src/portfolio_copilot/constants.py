@@ -10,6 +10,7 @@ MIN_PRICES_FOR_VOLATILITY = 3
 
 HUMAN_NODE = "human"
 SUPERVISOR_NODE = "supervisor"
+SUMMARIZE_NODE = "summarize"
 ANALYSIS_AGENT_NODE = "analysis_agent"
 RULES_AGENT_NODE = "rules_agent"
 GENERAL_AGENT_NODE = "general_agent"
@@ -21,6 +22,9 @@ TOOLS_NODE = "tools"
 
 # State key that holds the conversation in MessagesState.
 MESSAGES_KEY = "messages"
+# State keys for the running summary of folded messages and the thread's token totals.
+SUMMARY_KEY = "summary"
+TOKEN_USAGE_KEY = "token_usage"
 
 # Key of the payload the human node sends with interrupt().
 QUESTION_KEY = "question"
@@ -30,6 +34,8 @@ LIST_SEPARATOR = ", "
 
 # Key of the parsed object in with_structured_output(include_raw=True) results.
 PARSED_KEY = "parsed"
+# Key of the raw AI message in the same results, which carries the token usage.
+RAW_KEY = "raw"
 
 # Run config keys LangChain reads for callback handlers and run metadata.
 CALLBACKS_KEY = "callbacks"
@@ -58,6 +64,14 @@ class DocumentSourceType(StrEnum):
     """Circular sources that get_source can build."""
 
     PARQUET = auto()
+
+
+class SearchMode(StrEnum):
+    """How circular search ranks chunks."""
+
+    VECTOR = auto()
+    # Vector and keyword rankings merged by Reciprocal Rank Fusion.
+    HYBRID = auto()
 
 
 class ChunkStoreType(StrEnum):

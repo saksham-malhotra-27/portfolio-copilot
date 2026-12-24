@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from portfolio_copilot.constants import DocumentSourceType, EmbedderType
+from portfolio_copilot.constants import DocumentSourceType, EmbedderType, SearchMode
 
 # Nested env names, e.g. EMBEDDING__OLLAMA__BASE_URL.
 ENV_NESTED_DELIMITER = "__"
@@ -33,6 +33,19 @@ class LLMSettings(BaseModel):
     # Both None means the supervisor routes with the agents' model.
     router_provider: LLMProvider | None = None
     router_model: str | None = None
+    # A stalled provider fails the call after this long instead of hanging the turn.
+    timeout_seconds: float = 60.0
+    # Retries on rate limits and server errors, with the provider SDK's backoff.
+    max_retries: int = 2
+
+
+class ConversationSettings(BaseModel):
+    """When a long thread's older messages are folded into a running summary."""
+
+    # Summarise once the shared conversation passes this many tokens, roughly counted.
+    summary_trigger_tokens: int = 8000
+    # The newest messages always stay word for word.
+    summary_keep_messages: int = 6
 
 
 class MemorySettings(BaseModel):
@@ -76,6 +89,8 @@ class RankingSettings(BaseModel):
     fetch_workers: int = 5
     # How late a history may start and still count as covering the period.
     full_period_tolerance_days: int = 7
+    # How long the AMFI scheme list and NSE index members are reused before refetching.
+    list_refresh_hours: float = 24
 
 
 class FundRankingSettings(BaseModel):
@@ -114,11 +129,21 @@ class SourceSettings(BaseModel):
     corpus_path: Path = Path("sebi_dataset/corpus.parquet")
 
 
+class ChunkingSettings(BaseModel):
+    """How circular text is cleaned before chunking."""
+
+    # Lines in at least this share of circulars are letterhead, such as sign offs.
+    boilerplate_min_share: float = 0.15
+    # Shorter lines, such as section headings, are always kept.
+    boilerplate_min_chars: int = 15
+
+
 class RagSearchSettings(BaseModel):
     """Circular search as the agent uses it."""
 
     # Passages the agent gets per search.
     top_k: int = 5
+    mode: SearchMode = SearchMode.VECTOR
 
 
 class RagEvalSettings(BaseModel):
@@ -182,10 +207,12 @@ class Settings(BaseSettings):
 
     llm: LLMSettings = Field(default_factory=LLMSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
+    conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     db_pool: PoolSettings = Field(default_factory=PoolSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     price_cache: PriceCacheSettings = Field(default_factory=PriceCacheSettings)
     fund_ranking: FundRankingSettings = Field(default_factory=FundRankingSettings)
+    chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
     ranking: RankingSettings = Field(default_factory=RankingSettings)
     fundamentals_cache: FundamentalsCacheSettings = Field(
         default_factory=FundamentalsCacheSettings

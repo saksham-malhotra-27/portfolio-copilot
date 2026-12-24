@@ -7,6 +7,8 @@ import pytest
 from portfolio_copilot.models.circulars.documents import Section
 from portfolio_copilot.services.circulars.chunking import (
     clean_text,
+    drop_lines,
+    find_boilerplate_lines,
     split_into_sections,
     split_section_into_chunks,
 )
@@ -222,3 +224,36 @@ def test_empty_section_has_no_chunks():
 def test_invalid_overlap_is_rejected(max_words, overlap_words):
     with pytest.raises(ValueError, match="overlap_words"):
         split_section_into_chunks(_make_section(5), TITLE, max_words, overlap_words)
+
+
+SIGN_OFF = "Yours faithfully,"
+OFFICER = "Deputy General Manager"
+
+
+def _letter(rule: str) -> str:
+    return f"To,\nAll Mutual Funds\n{rule}\n{SIGN_OFF}\n{OFFICER}"
+
+
+def test_boilerplate_is_lines_shared_by_many_circulars():
+    letters = [
+        _letter(f"Rule number {index} applies to every scheme.") for index in range(10)
+    ]
+
+    boilerplate = find_boilerplate_lines(letters, min_share=0.15, min_chars=15)
+
+    # "To," is too short to count; each rule appears once.
+    assert boilerplate == {"All Mutual Funds", SIGN_OFF, OFFICER}
+
+
+def test_small_corpus_has_no_boilerplate():
+    letters = [_letter("Same rule.")] * 3
+
+    assert find_boilerplate_lines(letters, min_share=0.15, min_chars=15) == frozenset()
+
+
+def test_drop_lines_removes_only_whole_matching_lines():
+    text = f"Rule text.\n{SIGN_OFF}\nYours faithfully, see clause 4."
+
+    assert drop_lines(text, frozenset({SIGN_OFF})) == (
+        "Rule text.\nYours faithfully, see clause 4."
+    )

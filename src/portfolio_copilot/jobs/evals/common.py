@@ -18,6 +18,7 @@ from portfolio_copilot.clients.tracing import (
 )
 from portfolio_copilot.config import LLMProvider, Settings
 from portfolio_copilot.constants import CALLBACKS_KEY, METADATA_KEY
+from portfolio_copilot.models.agents.token_usage import TokenTotals
 from portfolio_copilot.models.llm.model_options import ModelChoice
 from portfolio_copilot.services.llm.model_selection import (
     build_model_choice,
@@ -33,6 +34,23 @@ NO_CASES_NOTE = "No cases match tag {tag!r}."
 ROUTER_NOTE = "Router: {provider} {model}"
 # Router call plus an agent call before and after one round of tools.
 ESTIMATED_LLM_CALLS_PER_TURN = 3
+CASE_TOKENS_NOTE = (
+    " ({tokens[input_tokens]:,} in / {tokens[output_tokens]:,} out tokens)"
+)
+RUN_TOKENS_NOTE = (
+    "Agent tokens for the run: {tokens[input_tokens]:,} in / "
+    "{tokens[output_tokens]:,} out, across {case_count} cases. Judge calls not counted."
+)
+
+
+def format_case_tokens(tokens: TokenTotals) -> str:
+    """One case's tokens, to append to its progress line."""
+    return CASE_TOKENS_NOTE.format(tokens=tokens)
+
+
+def format_run_tokens(tokens: TokenTotals, case_count: int) -> str:
+    """The whole run's tokens, for the end of the report."""
+    return RUN_TOKENS_NOTE.format(tokens=tokens, case_count=case_count)
 
 
 def add_model_arguments(parser: argparse.ArgumentParser, settings: Settings) -> None:
