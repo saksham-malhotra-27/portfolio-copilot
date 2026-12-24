@@ -19,6 +19,7 @@ from portfolio_copilot.models.evals.answers import (
 
 # The single thread every answer case runs in.
 ANSWER_THREAD = "main"
+EARLIER_TOOL_CALLS_FIELD = "earlier_tool_calls"
 JUDGE_CHECKS = frozenset({CheckName.NO_ADVICE, CheckName.GROUNDED})
 UNREGISTERED_CHECKS_MESSAGE = (
     "Cases use checks with no registered implementation: {names}"
@@ -60,9 +61,14 @@ def evaluate_answer_case(
 ) -> AnswerResult:
     """Run the case's turns, then every check it lists on the final answer."""
     try:
-        for setup_turn in case.setup_turns:
-            conversation.say(ANSWER_THREAD, setup_turn)
-        turn = conversation.say(ANSWER_THREAD, case.question)
+        earlier_tool_calls = [
+            tool_call
+            for setup_turn in case.setup_turns
+            for tool_call in conversation.say(ANSWER_THREAD, setup_turn).tool_calls
+        ]
+        turn = conversation.say(ANSWER_THREAD, case.question).model_copy(
+            update={EARLIER_TOOL_CALLS_FIELD: earlier_tool_calls}
+        )
         check_results = [
             checks_by_name[check_name].run(case, turn) for check_name in case.checks
         ]

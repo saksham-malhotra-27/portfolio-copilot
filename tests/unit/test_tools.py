@@ -1,15 +1,17 @@
-"""Unit tests for the agent tools and the fund ranking service, with fake price data instead of the API and database."""
+"""Unit tests for the agent tools and the fund and stock rankings, with fake data instead of the APIs and database."""
 
 from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from portfolio_copilot.config import FundRankingSettings, RagSearchSettings
+from portfolio_copilot.clients.market.nse_indices import IndexMember
+from portfolio_copilot.config import RagSearchSettings, RankingSettings
 from portfolio_copilot.models.circulars.documents import SearchResult
+from portfolio_copilot.models.market.fundamentals import Fundamentals
 from portfolio_copilot.models.market.funds import AmfiScheme, SchemeSearchResult
 from portfolio_copilot.models.market.prices import PricePoint
-from portfolio_copilot.services.market import fund_ranking
+from portfolio_copilot.services.market.ranking import pipeline, sources
 from portfolio_copilot.tools import market, rules, toolsets
 from tests.constants import PARAG_PARIKH_FLEXI_CAP_DIRECT
 
@@ -253,25 +255,26 @@ def fake_category(monkeypatch):
         "2": _growth_series(years=4, annual_rate=0.08),
         "3": _growth_series(years=1, annual_rate=0.30),
     }
-    monkeypatch.setattr(fund_ranking, "get_active_schemes", lambda: schemes)
-    monkeypatch.setattr(fund_ranking, "get_mf_history", lambda code: histories[code])
+    monkeypatch.setattr(sources, "get_active_schemes", lambda: schemes)
+    monkeypatch.setattr(sources, "get_mf_history", lambda code: histories[code])
     return schemes
 
 
 def test_rank_orders_funds_and_lists_skipped_ones(fake_category):
     ranking = market.rank_mutual_funds.invoke({"category": "flexi cap", "years": 3})
 
-    assert [fund["scheme_name"] for fund in ranking["ranked"]] == [
+    assert [fund["name"] for fund in ranking["ranked"]] == [
         "Fast Flexi Cap Fund",
         "Slow Flexi Cap Fund",
     ]
     assert ranking["ranked"][0]["rank"] == 1
     assert ranking["ranked"][0]["score"] == pytest.approx(20, abs=0.1)
-    assert ranking["funds_in_category"] == 3
+    assert ranking["universe"] == FLEXI_CAP
+    assert ranking["candidate_count"] == 3
     assert ranking["skipped"] == [
         {
-            "scheme_code": "3",
-            "scheme_name": "Young Flexi Cap Fund",
+            "symbol": "3",
+            "name": "Young Flexi Cap Fund",
             "reason": "History is shorter than 3.0 years",
         }
     ]
@@ -281,13 +284,13 @@ def test_rank_by_volatility_puts_steadier_fund_first(fake_category, monkeypatch)
     bumpy = _series([100, 120, 90, 130, 95] * 300)
     steady = _growth_series(years=4, annual_rate=0.05)
     histories = {"1": bumpy, "2": steady, "3": steady}
-    monkeypatch.setattr(fund_ranking, "get_mf_history", lambda code: histories[code])
+    monkeypatch.setattr(sources, "get_mf_history", lambda code: histories[code])
 
     ranking = market.rank_mutual_funds.invoke(
         {"category": "flexi cap", "metric": "volatility", "years": 1}
     )
 
-    assert ranking["ranked"][-1]["scheme_code"] == "1"
+    assert ranking["ranked"][-1]["symbol"] == "1"
 
 
 def test_rank_filters_by_name(fake_category):
@@ -295,7 +298,7 @@ def test_rank_filters_by_name(fake_category):
         {"category": "flexi cap", "years": 3, "name_contains": "slow"}
     )
 
-    assert [fund["scheme_code"] for fund in ranking["ranked"]] == ["2"]
+    assert [fund["symbol"] for fund in ranking["ranked"]] == ["2"]
 
 
 def test_rank_top_n_limits_the_list(fake_category):
@@ -307,8 +310,8 @@ def test_rank_top_n_limits_the_list(fake_category):
 
 
 def test_rank_refuses_categories_that_are_too_big(fake_category, monkeypatch):
-    settings = SimpleNamespace(fund_ranking=FundRankingSettings(max_candidates=2))
-    monkeypatch.setattr(fund_ranking, "get_settings", lambda: settings)
+    settings = SimpleNamespace(ranking=RankingSettings(max_candidates=2))
+    monkeypatch.setattr(pipeline, "get_settings", lambda: settings)
 
     with pytest.raises(ValueError, match="Narrow it with name_contains"):
         market.rank_mutual_funds.invoke({"category": "flexi cap"})
@@ -317,3 +320,77 @@ def test_rank_refuses_categories_that_are_too_big(fake_category, monkeypatch):
 def test_rank_needs_at_least_a_year(fake_category):
     with pytest.raises(ValueError, match="at least 1 year"):
         market.rank_mutual_funds.invoke({"category": "flexi cap", "years": 0.5})
+
+
+def test_rank_mutual_funds_refuses_fundamental_metrics(fake_category):
+    with pytest.raises(ValueError, match="pe_ratio needs fundamentals"):
+        market.rank_mutual_funds.invoke({"category": "flexi cap", "metric": "pe_ratio"})
+
+
+@pytest.fixture
+def fake_nifty(monkeypatch):
+    """A two stock index whose members come back with growth and P/E data."""
+    members = (
+        IndexMember.model_validate(
+            {
+                "Company Name": "Alpha Bank Ltd.",
+                "Industry": "Financial Services",
+                "Symbol": "ALPHA",
+            }
+        ),
+        IndexMember.model_validate(
+            {
+                "Company Name": "Beta Tech Ltd.",
+                "Industry": "Information Technology",
+                "Symbol": "BETA",
+            }
+        ),
+    )
+    histories = {
+        "ALPHA.NS": _growth_series(years=4, annual_rate=0.05),
+        "BETA.NS": _growth_series(years=4, annual_rate=0.25),
+    }
+    pe_ratios = {"ALPHA.NS": 11.0, "BETA.NS": 40.0}
+    monkeypatch.setattr(sources, "_get_index_members", lambda _name: members)
+    monkeypatch.setattr(sources, "get_stock_history", lambda ticker: histories[ticker])
+    monkeypatch.setattr(
+        sources,
+        "get_stock_fundamentals",
+        lambda ticker: Fundamentals(symbol=ticker, trailing_pe=pe_ratios[ticker]),
+    )
+
+
+def test_rank_stocks_in_an_index_by_returns_and_by_pe(fake_nifty):
+    by_cagr = market.rank_stocks.invoke({"index": "Nifty Test"})
+    by_pe = market.rank_stocks.invoke({"index": "Nifty Test", "metric": "pe_ratio"})
+
+    assert [stock["symbol"] for stock in by_cagr["ranked"]] == ["BETA.NS", "ALPHA.NS"]
+    assert by_cagr["ranked"][0]["group"] == "Information Technology"
+    assert [stock["symbol"] for stock in by_pe["ranked"]] == ["ALPHA.NS", "BETA.NS"]
+    assert by_pe["ranked"][0]["fundamentals"]["trailing_pe"] == 11.0
+    assert "years" not in by_pe
+
+
+def test_rank_stocks_filters_by_industry(fake_nifty):
+    ranking = market.rank_stocks.invoke(
+        {"index": "Nifty Test", "industry": "financial"}
+    )
+
+    assert [stock["symbol"] for stock in ranking["ranked"]] == ["ALPHA.NS"]
+
+
+def test_rank_stocks_takes_a_ticker_list(fake_nifty):
+    ranking = market.rank_stocks.invoke(
+        {"tickers": ["alpha.ns", "BETA.NS", "ALPHA.NS"]}
+    )
+
+    assert ranking["universe"] == "the given tickers"
+    assert ranking["candidate_count"] == 2
+
+
+@pytest.mark.parametrize(
+    "arguments", [{}, {"index": "Nifty 50", "tickers": ["TCS.NS"]}]
+)
+def test_rank_stocks_needs_exactly_one_universe(arguments):
+    with pytest.raises(ValueError, match="either index or tickers"):
+        market.rank_stocks.invoke(arguments)

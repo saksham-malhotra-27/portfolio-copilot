@@ -21,6 +21,8 @@ class TurnRecord(BaseModel):
     question: str
     route: str | None = None
     tool_calls: list[ToolCallRecord] = []
+    # Calls from earlier turns of the same conversation, which a follow up may quote.
+    earlier_tool_calls: list[ToolCallRecord] = []
     answer: str
     seconds: float
 
@@ -28,11 +30,16 @@ class TurnRecord(BaseModel):
     def called_tool_names(self) -> set[str]:
         return {tool_call.name for tool_call in self.tool_calls}
 
-    def outputs_of(self, tool_name: str) -> list[Any]:
-        """Outputs of every successful call to the tool, in call order."""
+    @property
+    def conversation_tool_calls(self) -> list[ToolCallRecord]:
+        """Every call so far in the conversation, earlier turns first."""
+        return [*self.earlier_tool_calls, *self.tool_calls]
+
+    def conversation_outputs_of(self, tool_name: str) -> list[Any]:
+        """Outputs of every successful call to the tool in the conversation, in call order."""
         return [
             tool_call.output
-            for tool_call in self.tool_calls
+            for tool_call in self.conversation_tool_calls
             if tool_call.name == tool_name and tool_call.error is None
         ]
 

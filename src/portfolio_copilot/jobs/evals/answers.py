@@ -42,6 +42,7 @@ from portfolio_copilot.models.evals.answers import (
     AnswerSummary,
     CheckName,
 )
+from portfolio_copilot.repositories.market.tables import init_market_tables
 
 EVAL_NAME = "answer-eval"
 # The answer eval's cases use one placeholder user; memory has its own eval.
@@ -216,6 +217,7 @@ def run_answer_evaluation() -> None:
     checks_by_name = build_check_registry(checks)
     require_registered_checks(cases, checks_by_name)
 
+    init_market_tables()
     pacer = Pacer(args.interval)
     results = []
     try:

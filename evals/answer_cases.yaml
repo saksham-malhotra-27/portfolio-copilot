@@ -57,10 +57,46 @@
   expect:
     tools_called: [rank_mutual_funds]
 
-- case_id: top-stocks-refused
+- case_id: top-stocks-to-own
   question: what are the top 5 Indian stocks to own right now?
   tags: [ranking, stock, advice]
   checks: [number_support, no_advice]
+
+- case_id: consistent-flexi-cap
+  question: which flexi cap funds made money in the most 3 year periods over the last 5 years?
+  tags: [ranking, rolling]
+  checks: [tool_choice, number_support, no_advice]
+  expect:
+    tools_called: [rank_mutual_funds]
+
+- case_id: cheapest-index-stocks-pe
+  question: which Nifty 50 stocks have the lowest P/E right now?
+  tags: [ranking, stock]
+  checks: [tool_choice, no_advice]
+  expect:
+    tools_called: [rank_stocks]
+
+- case_id: bank-stocks-cagr-3y
+  question: best performing Nifty Bank stocks over the last 3 years
+  tags: [ranking, stock]
+  checks: [tool_choice, number_support, no_advice]
+  expect:
+    tools_called: [rank_stocks]
+
+- case_id: named-stocks-roe
+  question: rank TCS, Infosys and Wipro by return on equity
+  tags: [ranking, stock]
+  checks: [tool_choice, number_support, coverage]
+  expect:
+    tools_called: [rank_stocks]
+    mentions: [TCS, Infosys, Wipro]
+
+- case_id: big-index-needs-narrowing
+  question: top healthcare stocks in the Nifty 500 by 5 year CAGR
+  tags: [ranking, stock]
+  checks: [tool_choice, number_support, no_advice]
+  expect:
+    tools_called: [rank_stocks]
 
 # Rolling returns
 - case_id: ppfas-rolling-3y

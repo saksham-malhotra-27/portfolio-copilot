@@ -5,17 +5,38 @@ from typing import Annotated
 from langchain_core.tools import tool
 
 from portfolio_copilot.constants import JSON_DUMP_MODE
-from portfolio_copilot.models.market.reports import RankMetric
-from portfolio_copilot.services.market.fund_ranking import rank_funds_in_category
+from portfolio_copilot.models.market.ranking import RankingRequest, RankMetric
 from portfolio_copilot.services.market.performance import (
     build_performance_report,
     build_rolling_report,
 )
 from portfolio_copilot.services.market.prices import get_mf_history, get_stock_history
+from portfolio_copilot.services.market.ranking.pipeline import rank_candidates
+from portfolio_copilot.services.market.ranking.sources import (
+    FundCategorySource,
+    StockIndexSource,
+    StockListSource,
+)
 from portfolio_copilot.services.market.schemes import search_schemes
 
 TOOL_SEARCH_LIMIT = 5
 TOOL_RANK_LIMIT = 10
+DEFAULT_RANK_YEARS = 3
+DEFAULT_ROLLING_WINDOW_YEARS = 1
+ONE_STOCK_UNIVERSE_MESSAGE = "Pass either index or tickers, not both and not neither."
+
+PRICE_METRICS_HELP = (
+    "From prices over `years`: cagr, absolute_return, volatility (lowest first), "
+    "max_drawdown (smallest fall first), return_to_volatility (CAGR divided by "
+    "volatility), rolling_median_return and rolling_positive_share (median return "
+    "and share of rolling_window_years periods that made money)"
+)
+STOCK_METRICS_HELP = (
+    PRICE_METRICS_HELP
+    + ". From company fundamentals, stocks only: pe_ratio, forward_pe and "
+    "price_to_book (lowest first, loss makers skipped), dividend_yield, "
+    "return_on_equity, debt_to_equity (lowest first) and market_cap"
+)
 
 
 @tool
@@ -112,17 +133,22 @@ def stock_rolling_returns(
     ).model_dump(mode=JSON_DUMP_MODE)
 
 
+def _dump_ranking(ranking) -> dict:
+    return ranking.model_dump(mode=JSON_DUMP_MODE, exclude_none=True)
+
+
 @tool
 def rank_mutual_funds(
     category: Annotated[
         str, "SEBI category, e.g. 'Flexi Cap', 'Small Cap', 'ELSS', 'Liquid'"
     ],
-    metric: Annotated[
-        RankMetric,
-        "cagr (growth), volatility (lowest first), max_drawdown (smallest fall "
-        "first) or return_to_volatility (CAGR divided by volatility)",
-    ] = RankMetric.CAGR,
-    years: Annotated[float, "Period in years, at least 1, e.g. 1, 3 or 5"] = 3,
+    metric: Annotated[RankMetric, PRICE_METRICS_HELP] = RankMetric.CAGR,
+    years: Annotated[float, "Period in years, at least 1, e.g. 1, 3 or 5"] = (
+        DEFAULT_RANK_YEARS
+    ),
+    rolling_window_years: Annotated[
+        float, "Holding period for the rolling metrics, from 1 to years"
+    ] = DEFAULT_ROLLING_WINDOW_YEARS,
     name_contains: Annotated[
         str | None,
         "Only funds whose name contains this, e.g. 'nifty 50' within Index Funds",
@@ -131,12 +157,69 @@ def rank_mutual_funds(
 ) -> dict:
     """Rank the Direct Growth mutual funds of one SEBI category by past performance.
 
-    Use it for questions like 'top flexi cap funds' or 'least volatile large cap
-    funds over 5 years'. Funds younger than the period are skipped and listed with
-    the reason, so say how many were skipped. An unknown category raises an error
-    that lists the valid names. This ranks past numbers only: never present it as a
-    recommendation.
+    Use it for questions like 'top flexi cap funds', 'least volatile large cap funds
+    over 5 years' or 'most consistent small cap funds'. Pick the metric that matches
+    the question. Each fund comes with its other numbers too. Funds younger than the
+    period are skipped and listed with the reason, so say how many were skipped. An
+    unknown category raises an error that lists the valid names. This ranks past
+    numbers only: never present it as a recommendation.
     """
-    return rank_funds_in_category(
-        category, metric, years, name_contains, top_n
-    ).model_dump(mode=JSON_DUMP_MODE)
+    request = RankingRequest(
+        metric=metric,
+        years=years,
+        rolling_window_years=rolling_window_years,
+        name_contains=name_contains,
+        top_n=top_n,
+    )
+    return _dump_ranking(rank_candidates(FundCategorySource(category), request))
+
+
+@tool
+def rank_stocks(
+    index: Annotated[
+        str | None,
+        "NSE index name as niftyindices.com writes it, e.g. 'Nifty 50', 'Nifty Bank', "
+        "'Nifty IT', 'Nifty Midcap 150'. Leave empty when passing tickers",
+    ] = None,
+    tickers: Annotated[
+        list[str] | None,
+        "Yahoo tickers to rank instead of an index, such as the user's own holdings, "
+        "e.g. ['TCS.NS', 'INFY.NS'] or US tickers",
+    ] = None,
+    metric: Annotated[RankMetric, STOCK_METRICS_HELP] = RankMetric.CAGR,
+    years: Annotated[
+        float, "Period in years for price metrics, from 1 to about 5"
+    ] = DEFAULT_RANK_YEARS,
+    rolling_window_years: Annotated[
+        float, "Holding period for the rolling metrics, from 1 to years"
+    ] = DEFAULT_ROLLING_WINDOW_YEARS,
+    industry: Annotated[
+        str | None, "Only stocks whose NSE industry contains this, e.g. 'Healthcare'"
+    ] = None,
+    name_contains: Annotated[
+        str | None, "Only stocks whose company name contains this"
+    ] = None,
+    top_n: Annotated[int, "How many of the best stocks to return"] = TOOL_RANK_LIMIT,
+) -> dict:
+    """Rank the stocks of an NSE index, or a given list of tickers, by one metric.
+
+    Use it for questions like 'cheapest Nifty 50 stocks by P/E', 'best performing
+    Nifty Bank stocks over 3 years' or 'which of my stocks has the highest ROE'.
+    Pick the metric that matches the question. Index members are fetched live.
+    Stocks without enough history or without the metric are skipped and listed with
+    the reason, so say how many were skipped. Large indices must be narrowed by
+    industry or name. This ranks past and current numbers only: never present it as
+    a recommendation.
+    """
+    if (index is None) == (tickers is None):
+        raise ValueError(ONE_STOCK_UNIVERSE_MESSAGE)
+    source = StockIndexSource(index) if index is not None else StockListSource(tickers)
+    request = RankingRequest(
+        metric=metric,
+        years=years,
+        rolling_window_years=rolling_window_years,
+        name_contains=name_contains,
+        group_contains=industry,
+        top_n=top_n,
+    )
+    return _dump_ranking(rank_candidates(source, request))

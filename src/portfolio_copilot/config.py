@@ -61,17 +61,28 @@ class PriceCacheSettings(BaseModel):
     max_age_hours: int = 12
 
 
-class FundRankingSettings(BaseModel):
-    """Ranking all mutual funds in a category."""
+class FundamentalsCacheSettings(BaseModel):
+    """How long fetched stock fundamentals stay fresh."""
 
-    # Funds fetched per ranking; bigger categories must be narrowed by name.
+    max_age_hours: int = 24
+
+
+class RankingSettings(BaseModel):
+    """Ranking funds or stocks, shared by every candidate source."""
+
+    # Candidates fetched per ranking; bigger lists must be narrowed first.
     max_candidates: int = 60
-    # Parallel NAV history fetches, kept within the database pool size.
+    # Parallel fetches, kept within the database pool size.
     fetch_workers: int = 5
+    # How late a history may start and still count as covering the period.
+    full_period_tolerance_days: int = 7
+
+
+class FundRankingSettings(BaseModel):
+    """Which mutual fund schemes count as active."""
+
     # Schemes with an older last NAV are treated as closed or merged.
     max_nav_age_days: int = 30
-    # How late a fund's history may start and still count as covering the period.
-    full_period_tolerance_days: int = 7
 
 
 class OllamaSettings(BaseModel):
@@ -175,6 +186,10 @@ class Settings(BaseSettings):
     http: HttpSettings = Field(default_factory=HttpSettings)
     price_cache: PriceCacheSettings = Field(default_factory=PriceCacheSettings)
     fund_ranking: FundRankingSettings = Field(default_factory=FundRankingSettings)
+    ranking: RankingSettings = Field(default_factory=RankingSettings)
+    fundamentals_cache: FundamentalsCacheSettings = Field(
+        default_factory=FundamentalsCacheSettings
+    )
     embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     source: SourceSettings = Field(default_factory=SourceSettings)
     rag_search: RagSearchSettings = Field(default_factory=RagSearchSettings)

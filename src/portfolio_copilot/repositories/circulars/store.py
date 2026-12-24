@@ -1,6 +1,5 @@
 """Stored circulars: the ChunkStore protocol, the Postgres store and nearest chunk search."""
 
-from functools import cache
 from typing import Protocol
 
 from pgvector import Vector
@@ -17,6 +16,7 @@ from portfolio_copilot.models.circulars.documents import (
 )
 from portfolio_copilot.repositories.circulars.schema import init_circular_tables
 from portfolio_copilot.repositories.pool import create_pool
+from portfolio_copilot.shared_resources import SharedResource
 
 # Filtered HNSW searches keep scanning until LIMIT rows pass the WHERE.
 ENABLE_ITERATIVE_SCAN_SQL = "SET hnsw.iterative_scan = strict_order"
@@ -163,7 +163,7 @@ def _configure_connection(conn: Connection) -> None:
     conn.commit()
 
 
-@cache
+@SharedResource
 def get_circular_pool() -> ConnectionPool:
     """A separate pool, because every connection needs vector search setup."""
     return create_pool(configure=_configure_connection)
@@ -184,7 +184,7 @@ def get_chunk_store(
 
 def close_chunk_store() -> None:
     """Close the circular pool, only if it was ever opened."""
-    if get_circular_pool.cache_info().currsize:
+    if get_circular_pool.is_created:
         get_circular_pool().close()
 
 

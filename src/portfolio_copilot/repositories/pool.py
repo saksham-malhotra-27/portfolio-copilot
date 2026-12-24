@@ -1,7 +1,6 @@
 """Postgres connection pools: one for app data, one for LangGraph's checkpointer and store."""
 
 from collections.abc import Callable
-from functools import cache
 from typing import Any
 
 from psycopg import Connection
@@ -9,6 +8,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from portfolio_copilot.config import get_settings
+from portfolio_copilot.shared_resources import SharedResource
 
 CONNECT_TIMEOUT_SECONDS = 5
 # LangGraph's Postgres saver and store need prepared statements turned off.
@@ -31,7 +31,7 @@ def create_pool(
     )
 
 
-@cache
+@SharedResource
 def get_pool() -> ConnectionPool:
     """One data pool for the whole app, created on first use."""
     return create_pool()
@@ -39,11 +39,11 @@ def get_pool() -> ConnectionPool:
 
 def close_pool() -> None:
     """Close the data pool, only if it was ever opened."""
-    if get_pool.cache_info().currsize:
+    if get_pool.is_created:
         get_pool().close()
 
 
-@cache
+@SharedResource
 def get_langgraph_pool() -> ConnectionPool:
     """A separate pool for the checkpointer and the memory store, because LangGraph needs connection settings like autocommit that the data layer does not."""
     return create_pool(
@@ -58,5 +58,5 @@ def get_langgraph_pool() -> ConnectionPool:
 
 def close_langgraph_pool() -> None:
     """Close the checkpointer and memory store pool, only if it was ever opened."""
-    if get_langgraph_pool.cache_info().currsize:
+    if get_langgraph_pool.is_created:
         get_langgraph_pool().close()

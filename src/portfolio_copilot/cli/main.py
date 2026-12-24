@@ -38,7 +38,7 @@ from portfolio_copilot.constants import (
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.llm.model_options import ModelChoice
 from portfolio_copilot.repositories.conversations.checkpoints import get_checkpointer
-from portfolio_copilot.repositories.market.prices import init_price_tables
+from portfolio_copilot.repositories.market.tables import init_market_tables
 from portfolio_copilot.repositories.memory.store import get_memory_store
 from portfolio_copilot.services.llm.model_selection import (
     build_model_choice,
@@ -236,7 +236,7 @@ def main() -> None:
     except KeyboardInterrupt:
         sys.exit()
 
-    init_price_tables()
+    init_market_tables()
     checkpointer = get_checkpointer()
     app = build_graph(llm, checkpointer, get_memory_store(), router_llm)
 

@@ -31,6 +31,9 @@ MISSING_TOOLS_REASON = "Not called: {tools}"
 NO_TOOLS_EXPECTED_REASON = "The case expects no tools."
 NO_FIGURES_REASON = "The answer has no percentage figures."
 UNSUPPORTED_FIGURES_REASON = "Not in any tool output: {figures}"
+FIGURE_IN_CONTEXT = "{figure} in '...{context}...'"
+FIGURE_CONTEXT_CHARS = 40
+FIGURES_SEPARATOR = "; "
 NO_CITATION_REASON = "The answer cites no circular."
 NO_CITATION_NEEDED_REASON = "No circular cited and none required."
 UNKNOWN_CIRCULARS_REASON = "Cited but not returned by the search: {circulars}"
@@ -104,28 +107,39 @@ def _is_supported(figure: str, tool_numbers: list[float]) -> bool:
     )
 
 
+def _describe_in_context(answer: str, match: re.Match[str]) -> str:
+    """The figure with the answer text around it, on one line."""
+    start = max(match.start() - FIGURE_CONTEXT_CHARS, 0)
+    context = answer[start : match.end() + FIGURE_CONTEXT_CHARS]
+    return FIGURE_IN_CONTEXT.format(
+        figure=match.group(1), context=" ".join(context.split())
+    )
+
+
 class NumberSupportCheck:
-    """Every percentage in the answer comes from a tool output, allowing for rounding."""
+    """Every percentage in the answer comes from a tool output in the conversation, allowing for rounding."""
 
     name = CheckName.NUMBER_SUPPORT
 
     def run(self, case: AnswerCase, turn: TurnRecord) -> CheckResult:
-        figures = PERCENT_PATTERN.findall(turn.answer)
-        if not figures:
+        matches = list(PERCENT_PATTERN.finditer(turn.answer))
+        if not matches:
             return _skipped(self.name, NO_FIGURES_REASON)
         tool_numbers = [
             number
-            for tool_call in turn.tool_calls
+            for tool_call in turn.conversation_tool_calls
             for number in _iter_numbers(tool_call.output)
         ]
         unsupported_figures = [
-            figure for figure in figures if not _is_supported(figure, tool_numbers)
+            _describe_in_context(turn.answer, match)
+            for match in matches
+            if not _is_supported(match.group(1), tool_numbers)
         ]
         if unsupported_figures:
             return _failed(
                 self.name,
                 UNSUPPORTED_FIGURES_REASON.format(
-                    figures=LIST_SEPARATOR.join(unsupported_figures)
+                    figures=FIGURES_SEPARATOR.join(unsupported_figures)
                 ),
             )
         return _passed(self.name)
@@ -143,7 +157,7 @@ def find_cited_circulars(answer: str) -> list[str]:
 def _collect_returned_circulars(turn: TurnRecord) -> set[str]:
     return {
         passage[CIRCULAR_NUMBER_FIELD].casefold()
-        for output in turn.outputs_of(search_sebi_circulars.name)
+        for output in turn.conversation_outputs_of(search_sebi_circulars.name)
         if isinstance(output, list)
         for passage in output
         if isinstance(passage, dict) and CIRCULAR_NUMBER_FIELD in passage

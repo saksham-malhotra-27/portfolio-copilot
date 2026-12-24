@@ -4,6 +4,7 @@ from portfolio_copilot.tools.market import (
     mutual_fund_performance,
     mutual_fund_rolling_returns,
     rank_mutual_funds,
+    rank_stocks,
     search_mutual_funds,
     stock_performance,
     stock_rolling_returns,
@@ -21,6 +22,7 @@ from portfolio_copilot.tools.rules import search_sebi_circulars
 MARKET_TOOLS = [
     search_mutual_funds,
     rank_mutual_funds,
+    rank_stocks,
     mutual_fund_performance,
     stock_performance,
     mutual_fund_rolling_returns,

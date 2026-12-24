@@ -54,6 +54,21 @@
   accepted_routes: [analysis]
   tags: [single, stock]
 
+- case_id: cheapest-index-stocks-pe
+  question: which nifty 50 stocks have the lowest p/e right now?
+  accepted_routes: [analysis]
+  tags: [single, stock]
+
+- case_id: rank-own-stocks-roe
+  question: rank TCS, Infosys and Wipro by return on equity
+  accepted_routes: [analysis]
+  tags: [single, stock]
+
+- case_id: bank-stocks-dividend-yield
+  question: highest dividend yield stocks in nifty bank
+  accepted_routes: [analysis]
+  tags: [single, stock]
+
 - case_id: index-fund-vs-stock
   question: compare a Nifty 50 index fund's returns with HDFC Bank stock
   accepted_routes: [analysis]

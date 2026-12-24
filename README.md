@@ -31,7 +31,7 @@ Research only, not financial advice.
 
 ### The Agent
 - **Supervisor routing**: each question goes to the analysis agent, the rules agent, both, or a polite out of scope reply. Routing uses structured output, with a general agent as the fallback.
-- **Category rankings**: ranks every Direct Growth fund in a SEBI category (from AMFI's daily NAV file) by CAGR, volatility, max drawdown or return per unit of risk, and lists the funds it skipped.
+- **Fund and stock rankings**: ranks the Direct Growth funds of a SEBI category (from AMFI's daily NAV file), the stocks of any NSE index (members fetched live from niftyindices.com) or a given list of tickers. The agent picks the metric: CAGR, absolute return, volatility, max drawdown, return per unit of risk, rolling return consistency, or for stocks P/E, forward P/E, price to book, dividend yield, ROE, debt to equity and market cap. Only the data the metric needs is fetched, stock fundamentals are cached in Postgres for a day, and skipped candidates are listed with the reason.
 - **Tool-based analytics**: CAGR, volatility, max drawdown and rolling returns, computed in code, never by the LLM.
 - **Resumable conversations**: every turn is checkpointed in Postgres; continue with `--thread`.
 - **Long-term memory**: your name, holdings, risk appetite, horizon and answer preferences are saved in a Postgres LangGraph store and known in every new thread. The agent says what it saved; see or clear it with `--show-memory` and `--forget-memory`.
@@ -126,7 +126,7 @@ src/portfolio_copilot/
 │   ├── memory/         # LangGraph store for user memories
 │   └── pool.py         # the data pool and the LangGraph pool
 ├── services/      # business logic, by context
-│   ├── market/         # prices, scheme search, returns, risk, rankings
+│   ├── market/         # prices, fundamentals, scheme search, returns, risk, and ranking/ (metric table, candidate sources, shared pipeline)
 │   ├── circulars/      # chunking, ingestion, retrieval
 │   ├── memory/         # user profile updates
 │   └── llm/            # provider and model selection
@@ -208,8 +208,9 @@ Optional settings are grouped with `__`, for example `LLM__MODEL=...`, `LLM__ROU
 
 | Pattern | Where |
 |---|---|
-| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `services/market/ranking.py` |
+| Strategy | `Embedder`, `DocumentSource`, `ChunkStore`, `Retriever` protocols; `RANK_METRICS` in `services/market/ranking/metrics.py`, each rule naming the data it needs |
 | Factory | `build_embedder`, `build_source`, `get_chunk_store`, `create_llm` |
+| Template Method | `rank_candidates` in `services/market/ranking/pipeline.py` runs the same steps for every `CandidateSource` (fund category, NSE index, ticker list) |
 | Registry | `PROVIDERS` in `clients/llm/chat_models.py`, `AGENT_SPECS` in `agents/workers.py`, `ROUTE_PLANS` in `agents/supervisor.py` |
 | Dependency injection | `ingest_circulars(source, store, embedder)`, `evaluate_questions(retriever)` |
 | Composition | `Settings` built from one settings group per component |

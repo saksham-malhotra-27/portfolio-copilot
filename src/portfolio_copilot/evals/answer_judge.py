@@ -105,7 +105,7 @@ class GroundedJudgeCheck(JudgeCheck):
     def build_input(self, case: AnswerCase, turn: TurnRecord) -> str | None:
         passages = [
             passage
-            for output in turn.outputs_of(search_sebi_circulars.name)
+            for output in turn.conversation_outputs_of(search_sebi_circulars.name)
             if isinstance(output, list)
             for passage in output
         ]

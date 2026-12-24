@@ -194,3 +194,30 @@ def test_judge_error_skips_the_check_instead_of_failing_the_case():
 
     assert result.status == CheckStatus.SKIPPED
     assert result.reason == "The judge call failed: RuntimeError: rate limited"
+
+
+def test_number_support_accepts_figures_from_earlier_turns():
+    check = answer_checks.NumberSupportCheck()
+    follow_up = TurnRecord(
+        question="and how does it compare?",
+        answer="It grew 18.4% a year, ahead of the other fund.",
+        earlier_tool_calls=[_call("mutual_fund_performance", PERFORMANCE_OUTPUT)],
+        seconds=1.0,
+    )
+
+    assert check.run(_case(), follow_up).status == CheckStatus.PASSED
+
+
+def test_number_support_shows_each_unsupported_figure_in_context():
+    check = answer_checks.NumberSupportCheck()
+    turn = _turn(
+        "Past numbers help, but it trades about 31% below its peak today.",
+        _call("mutual_fund_performance", PERFORMANCE_OUTPUT),
+    )
+
+    result = check.run(_case(), turn)
+
+    assert result.reason == (
+        "Not in any tool output: 31 in "
+        "'...Past numbers help, but it trades about 31% below its peak today....'"
+    )

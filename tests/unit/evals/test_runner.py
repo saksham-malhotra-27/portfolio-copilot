@@ -66,7 +66,7 @@ def test_turn_records_route_tool_output_and_answer(monkeypatch):
     assert turn.route == Route.ANALYSIS
     assert turn.answer == "It grew about 10% a year."
     assert turn.called_tool_names == {"mutual_fund_performance"}
-    output = turn.outputs_of("mutual_fund_performance")[0]
+    output = turn.conversation_outputs_of("mutual_fund_performance")[0]
     assert output["cagr_pct"] > 0
 
 
@@ -218,3 +218,37 @@ def test_cost_estimate_counts_turns_and_judge_calls():
 
     assert (turn_count, judge_calls) == (2, 1)
     assert total_calls == 2 * answers_job.ESTIMATED_LLM_CALLS_PER_TURN + 1
+
+
+def test_follow_up_may_quote_numbers_from_setup_turns(monkeypatch):
+    monkeypatch.setattr(market, "get_mf_history", lambda _code: _growth_series())
+    cagr = market.mutual_fund_performance.invoke(
+        {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+    )["cagr_pct"]
+    conversation = _conversation(
+        _tool_call(
+            "mutual_fund_performance", {"scheme_code": PARAG_PARIKH_FLEXI_CAP_DIRECT}
+        ),
+        AIMessage(content="Here are the numbers."),
+        AIMessage(content=f"As before, it grew {cagr}% a year."),
+    )
+    case = AnswerCase(
+        case_id="follow-up",
+        question="remind me of its CAGR",
+        setup_turns=("how did it do?",),
+        checks=[CheckName.TOOL_CHOICE, CheckName.NUMBER_SUPPORT],
+        expect=AnswerExpectation(tools_called=("mutual_fund_performance",)),
+    )
+
+    result = answer_evaluation.evaluate_answer_case(
+        case, conversation, answer_evaluation.build_check_registry(CODE_CHECKS)
+    )
+
+    statuses = {check.check: check.status for check in result.check_results}
+    # Tool choice still looks only at the final turn.
+    assert statuses == {
+        CheckName.TOOL_CHOICE: "failed",
+        CheckName.NUMBER_SUPPORT: "passed",
+    }
+    assert result.turn.tool_calls == []
+    assert len(result.turn.earlier_tool_calls) == 1

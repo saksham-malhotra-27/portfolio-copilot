@@ -29,6 +29,7 @@ from portfolio_copilot.jobs.evals.common import (
 )
 from portfolio_copilot.lifecycle import close_resources
 from portfolio_copilot.models.evals.memory import MemoryResult, MemorySummary
+from portfolio_copilot.repositories.market.tables import init_market_tables
 
 EVAL_NAME = "memory-eval"
 
@@ -149,6 +150,7 @@ def run_memory_evaluation() -> None:
         print(TRACING_NOTE.format(run_id=run_id))
 
     llm, router_llm = create_graph_llms_or_exit(main_choice, router_choice)
+    init_market_tables()
     pacer = Pacer(args.interval)
     results = []
     try:

@@ -3,11 +3,11 @@
 import pytest
 
 from portfolio_copilot.lifecycle import close_resources
-from portfolio_copilot.repositories.market.prices import init_price_tables
+from portfolio_copilot.repositories.market.tables import init_market_tables
 
 
 @pytest.fixture(scope="session", autouse=True)
 def database():
-    init_price_tables()
+    init_market_tables()
     yield
     close_resources()
